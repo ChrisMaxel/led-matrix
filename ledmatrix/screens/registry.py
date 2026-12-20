@@ -146,22 +146,30 @@ def _daily(cfg: dict, arg: str) -> list[Screen]:
     d = cfg.get("daily", {})
     keys = {"word": "word", "quote": "quote", "flag": "flag", "history": "history",
             "sports_history": "sports", "trivia": "trivia", "phrase": "language"}
-    topics = [topic for key, topic in keys.items() if d.get(key, True)]
-    return [DailyScreen(topics, d.get("language", "es"))]
+    out: list[Screen] = []
+    for key, topic in keys.items():          # one screen per topic, each with its own speed
+        if not d.get(key, True) or (arg and arg not in (key, topic)):
+            continue
+        s = DailyScreen([topic], d.get("language", "es"))
+        s.name = topic
+        if d.get(f"{key}_speed"):
+            s.speed, s.item_speed = float(d[f"{key}_speed"]), True
+        out.append(s)
+    return out
 
 
 def _launches(cfg: dict, arg: str) -> list[Screen]:
     from .general.launches import LaunchesScreen
 
     l = cfg.get("launches", {})
-    return [LaunchesScreen(l.get("count", 4), l.get("providers", "SpaceX, NASA, Rocket Lab, Blue Origin, ULA"))]
+    return [LaunchesScreen(l.get("count", 3), l.get("providers", "SpaceX, NASA, Rocket Lab, Blue Origin, ULA"))]
 
 
 def _updates(cfg: dict, arg: str) -> list[Screen]:
     from .general.updates import UpdatesScreen
 
     u = cfg.get("updates", {})
-    return [UpdatesScreen(u.get("repo", "ChrisMaxel/led-matrix"), u.get("days", 3))]
+    return [UpdatesScreen(u.get("repo", "ChrisMaxel/led-matrix"), u.get("days", 3), always=u.get("always", False))]
 
 
 def _radar(cfg: dict, arg: str) -> list[Screen]:
@@ -213,13 +221,22 @@ def _race(cfg: dict, arg: str) -> list[Screen]:
     from .fun.race import RaceScreen
 
     r = cfg.get("race", {})
-    return [RaceScreen(arg or r.get("animal", "horses"), r.get("pick_seconds", 10))]
+    return [RaceScreen(arg or r.get("animal", "horses"), r.get("pick_seconds", 10), r.get("runners", 4))]
 
 
 def _pet(cfg: dict, arg: str) -> list[Screen]:
-    from .fun.pet import PetScreen
+    from .fun.pet import TRICKS, PetScreen, request
 
+    if arg in TRICKS:                         # "fun/pet:frisbee" = do that trick first
+        request(arg)
     return [PetScreen(cfg.get("pet", {}))]
+
+
+def _train(cfg: dict, arg: str) -> list[Screen]:
+    from .fun.train import TrainScreen
+
+    t = cfg.get("train", {})
+    return [TrainScreen(t.get("banner", ""), t.get("every", 5))]
 
 
 def _packers_live(cfg: dict, arg: str) -> list[Screen]:
@@ -230,9 +247,10 @@ def _packers_live(cfg: dict, arg: str) -> list[Screen]:
 
 
 def _nfl_scores(cfg: dict, arg: str) -> list[Screen]:
+    from .sports.scores import FootballScoresScreen
+
     n = cfg.get("nfl_scores", {})
-    return [LeagueScoresScreen("football", "nfl", ("NFL", "SCORES"), n.get("max_games", 16),
-                               live_only=n.get("live_only", False))]
+    return [FootballScoresScreen(n.get("max_games", 16), n.get("live_only", False))]
 
 
 def _basketball(cfg: dict, arg: str) -> list[Screen]:
@@ -295,6 +313,7 @@ CATALOG: dict[str, dict[str, Factory]] = {
         "pixelart": _pixelart,
         "race": _race,
         "pet": _pet,
+        "train": _train,
     },
     "sports": {
         "basketball": _basketball,
@@ -337,8 +356,9 @@ def build(name: str, cfg: dict) -> list[Screen]:
             speeds = {k.lower().rpartition("/")[2]: float(v) for k, v in cfg.get("speeds", {}).items()}
             for s in made:
                 route = str(getattr(s, "name", "")).lower() if short in ("traffic", "weather") else ""
+                own = s.speed if getattr(s, "item_speed", False) else None   # e.g. a Daily topic's speed
                 s.speed = speeds.get(f"{short}:{route}") if route else None
-                s.speed = s.speed or speeds.get(short)
+                s.speed = own or s.speed or speeds.get(short)
             return made
     raise ValueError(f"unknown screen {name!r}. Available:\n{describe()}")
 

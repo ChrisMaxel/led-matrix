@@ -116,40 +116,72 @@ SECTIONS: dict[str, list[dict]] = {
     # -- fun ----------------------------------------------------------------------------
     "pixelart": [
         f("aquarium", "Aquarium", "bool", True),
+        f("aquarium_seconds", "Aquarium: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("fire", "Fireplace", "bool", True),
+        f("fire_seconds", "Fireplace: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("life", "Game of Life", "bool", True),
+        f("life_seconds", "Game of Life: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("code", "Falling code", "bool", True),
+        f("code_seconds", "Falling code: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("lava", "Lava lamp", "bool", True),
+        f("lava_seconds", "Lava lamp: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("city", "City skyline", "bool", True),
-        f("train", "Train", "bool", True),
+        f("city_seconds", "City skyline: seconds (0 = the default below)", "int", 0, min=0, max=3600),
+        f("city_style", "City skyline's look", "select", "any", options=["any", "neon", "retro", "sunset", "rain"],
+          labels={"any": "A different one each time", "neon": "Neon (cyberpunk)", "retro": "Retro night",
+                  "sunset": "Sunset", "rain": "Rainy night"}),
+        f("spacer_city", "", "spacer"),
+        f("mountains", "Mountains", "bool", True),
+        f("mountains_seconds", "Mountains: seconds (0 = the default below)", "int", 0, min=0, max=3600),
+        f("beach", "Beach sunset", "bool", True),
+        f("beach_seconds", "Beach sunset: seconds (0 = the default below)", "int", 0, min=0, max=3600),
+        f("desert", "Desert night", "bool", True),
+        f("desert_seconds", "Desert night: seconds (0 = the default below)", "int", 0, min=0, max=3600),
+        f("winter", "Snowy village", "bool", True),
+        f("winter_seconds", "Snowy village: seconds (0 = the default below)", "int", 0, min=0, max=3600),
+        f("aurora", "Northern lights", "bool", True),
+        f("aurora_seconds", "Northern lights: seconds (0 = the default below)", "int", 0, min=0, max=3600),
+        f("synthwave", "Synthwave", "bool", True),
+        f("synthwave_seconds", "Synthwave: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("runner", "Robot runner (arcade)", "bool", True),
+        f("runner_seconds", "Robot runner: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("space", "Space battle", "bool", True),
+        f("space_seconds", "Space battle: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("aliens", "Alien march (arcade)", "bool", True),
+        f("aliens_seconds", "Alien march: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("bounce", "Corner bounce", "bool", True),
+        f("bounce_seconds", "Corner bounce: seconds (0 = the default below)", "int", 0, min=0, max=3600),
         f("gifs", "Your GIFs (below)", "bool", False),
-        f("seconds", "Seconds for each animation", "int", 20, min=5, max=300),
+        f("gifs_seconds", "Your GIFs: seconds (0 = the default below)", "int", 0, min=0, max=3600),
+        f("seconds", "Seconds for each animation (default)", "int", 20, min=5, max=3600),
         f("per_turn", "Animations each time it comes around", "int", 1, min=1, max=12),
         f("order", "Order", "select", "shuffle", options=["shuffle", "in order"],
           labels={"shuffle": "Shuffled", "in order": "In the order above"}),
-        f("train_text", "A banner car on the train (blank = none)", max=30),
-        f("between_screens", "Play a short animation between every screen", "bool", False),
+        f("between_screens", "Also play a short one between screens", "bool", False),
         f("between_seconds", "Seconds for the in-between animation", "int", 8, min=3, max=60),
+        f("between_every", "... between every how many screens", "int", 1, min=1, max=20),
         f("tile_gifs", "Repeat small GIFs across the panel", "bool", True),
         f("gif_links", "GIF links (one per line)", "lines", max=500, wide=True,
           help="Links to .gif files, or file names you put in assets/my-gifs/ (every GIF there plays anyway)."),
-        f("fun_times", "Fun-only times: only the pixel art, the pet and the race show", "times",
+        f("fun_times", "Fun-only times: only the pixel art, the dog, the train and the race show", "times",
           help="For example weekend mornings. Leave empty to show everything all the time."),
     ],
     "race": [
         f("animal", "Racers", "select", "horses", options=["horses", "ducks", "both"],
           labels={"horses": "Horses", "ducks": "Rubber ducks", "both": "Take turns"}),
+        f("runners", "How many racers", "int", 4, min=2, max=6),
         f("pick_seconds", "Seconds to pick a racer before the start", "int", 10, min=3, max=60),
     ],
     "pet": [
-        f("name", "Name", default="Pixel", max=10),
+        f("name", "Name", default="Pixel", max=12),
         f("kind", "Pet", "select", "dog", options=["dog", "cat"], labels={"dog": "Dog", "cat": "Cat"}),
-        f("bedtime", "Bedtime (24-hour clock)", default="21:30", max=5),
+        f("every", "Comes by after every how many screens", "int", 3, min=1, max=20),
+        f("bedtime", "Bedtime (24-hour clock; it sleeps until it wakes up)", default="21:30", max=5),
         f("wake_up", "Wakes up at", default="07:00", max=5),
+    ],
+    "train": [
+        f("banner", "A banner car (blank = none)", default="", max=30),
+        f("every", "Comes by after every how many screens", "int", 5, min=1, max=30),
     ],
     # -- sports ---------------------------------------------------------------------------
     "scoreboard": [
@@ -197,17 +229,24 @@ SECTIONS: dict[str, list[dict]] = {
     ],
     "daily": [
         f("word", "Word of the day", "bool", True),
+        f("word_speed", "Word: scroll speed (0 = the screen's)", "int", 0, min=0, max=200),
         f("quote", "Quote of the day", "bool", True),
+        f("quote_speed", "Quote: scroll speed", "int", 0, min=0, max=200),
         f("flag", "Flag of the day", "bool", True),
+        f("flag_speed", "Flag: scroll speed", "int", 0, min=0, max=200),
         f("history", "On this day in history", "bool", True),
+        f("history_speed", "History: scroll speed", "int", 0, min=0, max=200),
         f("sports_history", "Today in sports history", "bool", True),
+        f("sports_history_speed", "Sports history: scroll speed", "int", 0, min=0, max=200),
         f("trivia", "Trivia (the answer comes last)", "bool", True),
+        f("trivia_speed", "Trivia: scroll speed", "int", 0, min=0, max=200),
         f("phrase", "A phrase in another language", "bool", True),
+        f("phrase_speed", "Phrase: scroll speed", "int", 0, min=0, max=200),
         f("language", "Language for the phrase", "select", "es", options=["es", "fr", "de", "it", "pt"],
           labels={"es": "Spanish", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese"}),
     ],
     "launches": [
-        f("count", "Launches to show", "int", 4, min=1, max=10),
+        f("count", "Launches to show", "int", 3, min=1, max=10),
         f("providers", "Only these (blank = every launch)", default="SpaceX, NASA, Rocket Lab, Blue Origin, ULA",
           max=200, help="Rocket companies or agencies, separated by commas. NASA also matches NASA missions "
                         "on other companies' rockets."),
@@ -215,6 +254,7 @@ SECTIONS: dict[str, list[dict]] = {
     "updates": [
         f("repo", "GitHub project", default="ChrisMaxel/led-matrix", max=100),
         f("days", "Show changes from the last (days)", "int", 3, min=1, max=60),
+        f("always", "Show it even when nothing's new (\"software up to date\")", "bool", False),
     ],
     "radar": [
         f("area", "How far around", "select", "region", options=["close", "region", "wide"],
@@ -264,7 +304,8 @@ SCREENS: dict[str, dict] = {
     "launches": {"title": "Space launches", "section": "launches",
                  "note": "Upcoming launches with a live countdown (Launch Library 2)."},
     "updates": {"title": "Software updates", "section": "updates",
-                "note": "The latest changes on GitHub and whether this device has them. Hidden when nothing changed lately."},
+                "note": "What changed lately (pushed to GitHub) and whether this device has it yet: INSTALLS "
+                        "TONIGHT, then INSTALLED. Hidden when nothing changed in the last few days."},
     "radar": {"title": "Weather radar", "section": "radar",
               "note": "Rain and snow over the last hour or so around the first weather city (RainViewer, CARTO)."},
     "gainers": {"title": "Top gainers", "section": "movers", "note": "Today's biggest US stock gains (Yahoo Finance)."},
@@ -273,11 +314,16 @@ SCREENS: dict[str, dict] = {
     "market-cap": {"title": "Biggest companies", "section": "movers", "note": "The largest US companies by market value."},
     "crypto": {"title": "Crypto", "section": "crypto", "note": "Prices, 24-hour change and 7-day charts (CoinGecko)."},
     "pixelart": {"title": "Pixel art", "section": "pixelart",
-                 "note": "Animations that play while the ticker stops for them. Tick the ones you like."},
+                 "note": "Animations, each with a matching strip before and after it (bubbles around the "
+                         "aquarium...); the ticker stops while one plays. Tick the ones you like."},
     "race": {"title": "Horse race", "section": "race",
              "note": "Pick a color before the start; a random winner every time. Start one now from the Play page."},
-    "pet": {"title": "Virtual pet", "section": "pet",
-            "note": "Feed it and play with it from the Play page (the 🎮 button at the top)."},
+    "pet": {"title": "Dog", "section": "pet",
+            "note": "Comes by between screens and does a trick: ball, frisbee, squirrel, a snack at "
+                    "mealtimes, the newspaper in the morning, asleep at night. Pick its next trick on the "
+                    "Play page (🎮 at the top). Set its days and times under When it shows."},
+    "train": {"title": "Train", "section": "train",
+              "note": "A little steam train that rolls through between screens."},
     "status": {"title": "Device status",
                "note": "Web page address, internet, CPU, memory, disk, and any screen whose data is failing."},
     "weather": {"title": "Weather", "section": "weather", "items": "cities"},
@@ -335,7 +381,7 @@ def values(cfg: dict) -> dict:
         current = cfg.get(name, {})
         out[name] = {fd["key"]: ([dict(i) for i in current.get(fd["key"], []) if isinstance(i, dict)]
                                  if fd["kind"] == "list" else current.get(fd["key"], fd["default"]))
-                     for fd in fields}
+                     for fd in fields if fd["kind"] != "spacer"}
     return out
 
 
@@ -482,7 +528,7 @@ def clean_section(name: str, sent) -> dict:
         raise Invalid(f"{name}: expected an object")
     out = {}
     for fd in SECTIONS[name]:
-        if fd["key"] not in sent:
+        if fd["key"] not in sent or fd["kind"] == "spacer":
             continue
         value = sent[fd["key"]]
         out[fd["key"]] = clean_items(fd, value, name) if fd["kind"] == "list" else clean_value(fd, value, "")

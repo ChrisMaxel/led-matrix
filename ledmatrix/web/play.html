@@ -17,17 +17,17 @@
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
   h2 { margin: 0 0 4px; font-size: 18px; }
   .muted { color: var(--muted); font-size: 14px; }
-  .meter { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
-  .meter span { width: 92px; font-size: 14px; color: var(--muted); }
-  .bar { flex: 1; height: 12px; background: #252935; border-radius: 6px; overflow: hidden; }
-  .bar i { display: block; height: 100%; border-radius: 6px; transition: width .4s; }
   .buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .buttons.four { grid-template-columns: repeat(4, 1fr); }
+  .buttons.two { grid-template-columns: repeat(2, 1fr); }
+  .row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 10px; }
+  select { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #0f1115; color: var(--text); width: 100%; }
+  @media (max-width: 380px) { .buttons.four { grid-template-columns: repeat(2, 1fr); } }
   button { font: inherit; font-size: 17px; padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line);
            background: #20242e; color: var(--text); cursor: pointer; }
   button:active { transform: scale(.97); }
   button.big { width: 100%; background: #233a24; border-color: #2f6a35; margin-top: 12px; }
   #say { min-height: 1.4em; margin-top: 10px; color: var(--gold); }
-  .mood { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #252935; font-size: 13px; }
   #pinbox input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #0f1115; color: var(--text); font: inherit; }
 </style>
 </head>
@@ -42,19 +42,35 @@
     <button class="big" onclick="savePin()">Unlock</button>
   </div>
 
+  <div class="card">
+    <h2>✨ Pixel art on the panel</h2>
+    <p class="muted">Keep one animation up for a while (the ticker waits), then it goes back to normal.</p>
+    <div class="row2">
+      <select id="anim"><option value="all">All of them, taking turns</option></select>
+      <select id="mins">
+        <option value="5">5 minutes</option><option value="15">15 minutes</option>
+        <option value="30" selected>30 minutes</option><option value="60">1 hour</option>
+        <option value="120">2 hours</option><option value="0">Until I stop it</option>
+      </select>
+    </div>
+    <div class="buttons two">
+      <button onclick="spotlight()">▶<br>Show it</button>
+      <button onclick="spotlight('stop')">■<br>Back to normal</button>
+    </div>
+    <div id="spotsay" class="muted" style="margin-top:8px"></div>
+  </div>
+
   <div class="card" id="petcard">
-    <h2><span id="petname">Your pet</span> <span id="mood" class="mood">…</span></h2>
-    <div class="muted" id="petinfo"></div>
-    <div class="meter"><span>🍖 Full</span><div class="bar"><i id="food" style="background:var(--gold);width:0"></i></div></div>
-    <div class="meter"><span>❤️ Happy</span><div class="bar"><i id="happy" style="background:var(--pink);width:0"></i></div></div>
-    <div class="buttons">
-      <button onclick="act('feed')">🍖<br>Feed</button>
-      <button onclick="act('play')">🎾<br>Play</button>
-      <button onclick="act('pat')">🤚<br>Pat</button>
+    <h2>🐕 <span id="petname">The dog</span></h2>
+    <p class="muted" id="petinfo">Pick its next trick: it comes on right away and does it.</p>
+    <div class="buttons four">
+      <button onclick="trick('ball')">🎾<br>Ball</button>
+      <button onclick="trick('frisbee')">🥏<br>Frisbee</button>
+      <button onclick="trick('squirrel')">🐿️<br>Squirrel</button>
+      <button onclick="trick('treat')">🦴<br>Treat</button>
     </div>
     <div id="say"></div>
-    <p class="muted" id="petoff" hidden>Turn on the Virtual pet screen on the settings page to see it on the panel.
-      It still remembers what you do here.</p>
+    <p class="muted" id="petoff" hidden>Turn on the Dog screen on the settings page to see it on the panel.</p>
   </div>
 
   <div class="card">
@@ -62,6 +78,13 @@
     <p class="muted">Everyone picks a color or number, then the race starts on the panel. A random winner every time.</p>
     <button class="big" onclick="race()">Start a race now</button>
     <div id="racesay" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2>🚂 Train</h2>
+    <p class="muted">The little train rolls through between screens. Send it through now:</p>
+    <button class="big" onclick="train()">All aboard!</button>
+    <div id="trainsay" class="muted" style="margin-top:8px"></div>
   </div>
 </main>
 <script>
@@ -80,28 +103,48 @@ async function api(path, body) {
 }
 
 function show(p, petOn) {
-  $("petname").textContent = p.name;
-  $("mood").textContent = p.mood;
-  $("food").style.width = (100 - p.hunger) + "%";
-  $("happy").style.width = p.happy + "%";
-  const age = p.age_days === 1 ? "1 day old" : `${p.age_days} days old`;
-  $("petinfo").textContent = `A ${p.kind}, ${age} · fed ${p.fed}× · played ${p.played}×` + (p.asleep ? " · asleep 💤" : "");
+  $("petname").textContent = p.name + (p.kind === "cat" ? " the cat" : " the dog");
+  $("petinfo").textContent = p.asleep ? "Asleep right now 💤 (it still does a trick if you ask)."
+    : p.waiting ? `Next trick: ${p.waiting}.` : "Pick its next trick: it comes on right away and does it.";
   if (petOn !== undefined) $("petoff").hidden = petOn;
+}
+
+let animsFilled = false;
+function showSpot(sp) {
+  $("spotsay").textContent = !sp.on ? "" : `Showing ${sp.animation === "all" ? "all of them" : $("anim").querySelector(`[value="${sp.animation}"]`)?.textContent || sp.animation}`
+    + (sp.minutes_left == null ? " until you stop it." : ` for ${sp.minutes_left} more minute${sp.minutes_left === 1 ? "" : "s"}.`);
+}
+
+async function spotlight(which) {
+  try {
+    const animation = which || $("anim").value;
+    const r = await api("/api/spotlight", { animation, minutes: Number($("mins").value) });
+    load();
+    if (!r.on) $("spotsay").textContent = "Back to the normal ticker.";
+  } catch (e) { if (e.message !== "password") $("spotsay").textContent = e.message; }
 }
 
 async function load() {
   try {
     const s = await api("/api/play");
+    if (!animsFilled) {
+      for (const [key, title] of s.animations) {
+        const o = document.createElement("option"); o.value = key; o.textContent = title; $("anim").append(o);
+      }
+      animsFilled = true;
+    }
+    showSpot(s.spotlight);
     show(s.pet, s.pet_on);
     $("racesay").textContent = s.race_on ? "" : "Turn on the Horse race screen on the settings page first.";
+    $("trainsay").textContent = s.train_on ? "" : "Turn on the Train screen on the settings page first.";
   } catch (e) { if (e.message !== "password") $("say").textContent = "Couldn't reach the ticker."; }
 }
 
-async function act(action) {
+async function trick(name) {
   try {
-    const r = await api("/api/pet", { action });
-    show(r);
-    $("say").textContent = r.note + (r.shown ? " (look at the panel!)" : "");
+    const r = await api("/api/pet", { action: name });
+    $("say").textContent = r.shown ? "Look at the panel!" : "It'll do that next time it comes by.";
+    load();
   } catch (e) { if (e.message !== "password") $("say").textContent = e.message; }
 }
 
@@ -110,6 +153,13 @@ async function race() {
     const r = await api("/api/race", {});
     $("racesay").textContent = r.ok ? "Get ready: pick a color on the panel!" : "Turn on the Horse race screen on the settings page first.";
   } catch (e) { if (e.message !== "password") $("racesay").textContent = e.message; }
+}
+
+async function train() {
+  try {
+    const r = await api("/api/train", {});
+    $("trainsay").textContent = r.shown ? "Choo choo! Look at the panel." : "Turn on the Train screen on the settings page first.";
+  } catch (e) { if (e.message !== "password") $("trainsay").textContent = e.message; }
 }
 
 load();

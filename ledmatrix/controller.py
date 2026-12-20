@@ -26,8 +26,8 @@ PANEL_WIDTH, PANEL_HEIGHT = 64, 32
 BOOT_MIN_DIM = 0.3        # the start-up screen and Wi-Fi setup steps never show fully dark
 BOOT_WIFI_WAIT = 30.0     # most seconds the start-up screen waits for Wi-Fi (the setup
                           # network still starts later if it never connects)
-BOOT_DATA_WAIT = 8.0      # ... and then for the screens' first data (the rest fill in as they load)
-BOOT_FIRST_READY = 2.0    # once the first screen in line has its data, this many more seconds at most
+BOOT_DATA_WAIT = 45.0     # ... and then, at most, for every screen's first data and its picture,
+                          # so scrolling starts smooth instead of while everything is still loading
 PROCESS_START = time.monotonic()
 
 
@@ -76,8 +76,9 @@ def _title(screen: Screen) -> str:
 
 class Controller:
     def __init__(self, screens_override: list[str] | None = None, display_override: str | None = None,
-                 web: bool = True, boot_screen: bool | None = None):
-        """boot_screen: False skips the start-up screen (None = as config.toml says)."""
+                 web: bool = True, boot_screen: bool | None = None, panels: int | None = None):
+        """boot_screen: False skips the start-up screen (None = as config.toml says).
+        panels: how many panels wide, instead of config.toml's (for a smaller simulator)."""
         self.cfg = config.load()
         self._mtime = _mtime()
         self.boot_started = time.monotonic()
@@ -86,6 +87,8 @@ class Controller:
         self.screens_override = screens_override
         d = settings.display_settings(self.cfg)
         self.started_with = settings.restart_values(self.cfg)
+        if panels:
+            d = {**d, "panels": max(1, min(16, panels))}
         self.display = make_display(display_override or d["display"], d, self.cfg)
         self.on_leds = type(self.display).__name__ != "TerminalDisplay"
         self.build_errors: list[str] = []
@@ -98,7 +101,6 @@ class Controller:
         self.wifi_mode: str | None = None
         self.wifi_watching = False
         self.ready = False                    # the screens are built (start-up finishes in run())
-        self._first_ready_at: float | None = None
         # The start-up screen goes up first, before anything slow: the screens are built,
         # the web page started and the Wi-Fi checked behind it (see _start_up).
         self.app = App(self.display, [], d["fps"], d["speed"], d["gap"])
@@ -126,8 +128,11 @@ class Controller:
         self.app.wake.set()
 
     def _log(self, message: str) -> None:
-        """A start-up timing line for the Pi's log (journalctl -u ledmatrix). The simulator
-        draws in the terminal, so there it stays quiet."""
+        """A start-up timing line for the Pi's log (journalctl -u ledmatrix) and the error
+        log. The simulator draws in the terminal, so there it only goes to the error log."""
+        from . import crashlog
+
+        crashlog.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {message}")
         if self.on_leds:
             print(f"[ledmatrix] {message}", flush=True)
 
@@ -154,7 +159,7 @@ class Controller:
                 if several and ":" not in entry["name"] and getattr(s, "name", ""):
                     s.entry += ":" + str(s.name).lower()       # "convenience/weather:naples"
                 s.schedule = None if schedule.always else schedule
-                if entry.get("speed"):
+                if entry.get("speed") and not getattr(s, "item_speed", False):
                     s.speed = float(entry["speed"])
                 if isinstance(s, StatusScreen):
                     s.web_url = self.web_url
@@ -183,6 +188,37 @@ class Controller:
         for s in extras:
             s.entry = "fun/pixelart"
         return extras
+
+    def spotlight(self, animation: str, minutes: float | None) -> dict:
+        """Keep one pixel-art animation (or all of them, taking turns) on the panel for a
+        while: minutes, or until stopped (None). animation "stop" ends it."""
+        from .screens.fun.pixelart import ANIMATION_KEYS, PixelArtScreen
+
+        tk = self.app.ticker
+        if animation == "stop":
+            tk.spotlight = None
+            return {"ok": True, "on": False}
+        if animation != "all" and animation not in ANIMATION_KEYS:
+            raise ValueError("unknown animation")
+        screen = PixelArtScreen.from_config(self.cfg)
+        screen.lead_in = screen.lead_out = 0
+        screen.panel_width = self.display.width
+        if animation != "all":
+            screen.chosen = [animation]
+            screen.seconds = 1e9                      # the same one the whole time
+        screen.per_turn = 10 ** 6                     # "all": keep taking turns
+        screen.holding = True                         # its seconds count right away
+        tk.spotlight_until = time.monotonic() + minutes * 60 if minutes else None
+        tk.spotlight = screen
+        return {"ok": True, "on": True}
+
+    def spotlight_state(self) -> dict:
+        tk = self.app.ticker
+        sp = tk.spotlight
+        if sp is None:
+            return {"on": False}
+        left = None if tk.spotlight_until is None else max(0, round((tk.spotlight_until - time.monotonic()) / 60))
+        return {"on": True, "animation": sp.chosen[0] if len(sp.chosen) == 1 else "all", "minutes_left": left}
 
     def show_screen(self, kind: type) -> bool:
         """Bring the first screen of this type onto the panel now. False if none is on."""
@@ -224,6 +260,25 @@ class Controller:
         self.update_boot()
         self.apply_brightness()
         self.app.ticker.fun_only = settings.fun_time_now(self.cfg)
+        self._check_power()
+
+    def _check_power(self) -> None:
+        """Note in the error log when the Pi's power dips (a weak supply can reset it)."""
+        now = time.monotonic()
+        if now - getattr(self, "_power_checked", -1e9) < 30:
+            return
+        self._power_checked = now
+        from . import health
+
+        flags = health.throttled()
+        if flags is None:
+            return
+        before = getattr(self, "_power_flags", 0)
+        if flags & 0x1 and not before & 0x1:
+            self._log("WARNING: too little power right now (under-voltage). Check the Pi's USB power supply.")
+        elif flags & 0x10000 and not before & 0x10000:
+            self._log("WARNING: the power dipped (under-voltage) since the Pi started.")
+        self._power_flags = flags
 
     def apply_brightness(self) -> None:
         """The brightness setting, lowered (or off) during a dim time."""
@@ -266,14 +321,10 @@ class Controller:
         base = 0.4 if self.wifi_watching else 0.05
         data = [s for s in self.app.screens if s.refresh_interval > 0 and s.active()]
         waiting = [s for s in data if s.last_update is None and (s.last_try or 0) < self.online_at]
-        # Start scrolling once the first screen in line has its data (plus a moment for the
-        # next few), or when everything's in, or after BOOT_DATA_WAIT: the rest fill in
-        # while the first ones go by.
-        first_ready = bool(data) and data[0] not in waiting
-        if first_ready and self._first_ready_at is None:
-            self._first_ready_at = now
-        loaded_enough = first_ready and now - self._first_ready_at >= BOOT_FIRST_READY
-        if not waiting or loaded_enough or now - self.online_at >= BOOT_DATA_WAIT:
+        # Start scrolling once every screen has its data and its picture is drawn (drawing a
+        # wide screen takes a moment on a Pi), or after BOOT_DATA_WAIT anyway.
+        drawn = self.app.ticker.all_drawn()
+        if (not waiting and drawn) or now - self.online_at >= BOOT_DATA_WAIT:
             self._log(f"scrolling {now - PROCESS_START:.1f}s after the app started "
                       f"({len(data) - len(waiting)} of {len(data)} screens loaded)")
             if self.web_url and not self.web_url.startswith("http://127."):
@@ -283,7 +334,10 @@ class Controller:
                 sp.set_progress(1.0, "READY")
                 sp.finish()
             return
-        sp.set_progress(base + (1 - base) * (len(data) - len(waiting)) / len(data),
+        if not waiting:
+            sp.set_progress(0.97, "GETTING READY...")
+            return
+        sp.set_progress(base + (0.95 - base) * (len(data) - len(waiting)) / len(data),
                         f"LOADING {_title(waiting[0])}...")
 
     # -- Wi-Fi -------------------------------------------------------------
@@ -325,6 +379,10 @@ class Controller:
         self.app.ticker.show_alert(Alert("TEST ALERT", "THE PANEL CAN FLASH ALERTS",
                                          ((0, 90, 200), (0, 25, 60)), seconds=5.0))
 
+    def _stop_by_system(self) -> None:
+        self._stop_reason = "stopped by the system (an update or a restart)"
+        self.app.stop()
+
     def request_restart(self) -> None:
         self.restart_requested = True
         self.app.stop()
@@ -351,8 +409,23 @@ class Controller:
     def run(self, seconds: float | None = None) -> None:
         import threading
 
+        from . import crashlog
+
+        crashlog.start()
+        try:                                  # systemctl stop / restart (the nightly update): a clean stop
+            import signal
+
+            signal.signal(signal.SIGTERM, lambda *_: self._stop_by_system())
+        except (ValueError, OSError, AttributeError):
+            pass
         threading.Thread(target=self._start_up, daemon=True, name="start-up").start()
-        self.app.run(seconds, self.on_second)
+        try:
+            self.app.run(seconds, self.on_second)
+        except BaseException as exc:
+            crashlog.error("running", exc)
+            raise
+        crashlog.stopped("restarting (from the web page)" if self.restart_requested
+                         else getattr(self, "_stop_reason", "stopped"))
         if self.restart_requested:
             time.sleep(0.5)                   # let the web page get its answer first
             os.execv(sys.executable, [sys.executable, *sys.argv])

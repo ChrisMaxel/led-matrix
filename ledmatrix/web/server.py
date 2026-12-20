@@ -399,21 +399,31 @@ def save(body: dict) -> None:
 
 def play_state(ctl: "Controller") -> dict:
     from ..screens.fun import pet
-    from ..screens.fun.race import RaceScreen
 
-    cfg = ctl.cfg.get("pet", {})
+    from ..screens.fun.pixelart import ANIMATION_KEYS, TITLES
+
     on = {type(s).__name__ for s in ctl.app.screens}
-    return {"pet": pet.summary(pet.load(cfg), cfg), "pet_on": "PetScreen" in on,
-            "race_on": "RaceScreen" in on, "race_animal": ctl.cfg.get("race", {}).get("animal", "horses")}
+    return {"pet": pet.summary(ctl.cfg.get("pet", {})), "pet_on": "PetScreen" in on,
+            "race_on": "RaceScreen" in on, "train_on": "TrainScreen" in on,
+            "race_animal": ctl.cfg.get("race", {}).get("animal", "horses"),
+            "animations": [[k, TITLES.get(k, k.title())] for k in ANIMATION_KEYS if k != "gifs"],
+            "spotlight": ctl.spotlight_state()}
 
 
-def pet_action(ctl: "Controller", action: str) -> dict:
+def pet_action(ctl: "Controller", trick: str) -> dict:
+    """Pick the dog's next trick (ball, frisbee, squirrel, treat) and bring it on now."""
     from ..screens.fun import pet
 
-    if action not in ("feed", "play", "pat"):
-        raise BadRequest("unknown action")
-    result = pet.act(action, ctl.cfg.get("pet", {}))
-    return {**result, "shown": ctl.show_screen(pet.PetScreen)}
+    if trick not in pet.TRICKS:
+        raise BadRequest("unknown trick")
+    pet.request(trick)
+    return {"ok": True, "trick": trick, "shown": ctl.show_screen(pet.PetScreen)}
+
+
+def train_now(ctl: "Controller") -> dict:
+    from ..screens.fun.train import TrainScreen
+
+    return {"ok": True, "shown": ctl.show_screen(TrainScreen)}
 
 
 def start_race(ctl: "Controller") -> dict:
@@ -544,6 +554,10 @@ def make_handler(ctl: "Controller"):
                     self._json(wifi.overview(rescan))
                 elif url.path == "/api/play":
                     self._json(play_state(ctl))
+                elif url.path == "/api/log":
+                    from .. import crashlog
+
+                    self._json({"text": crashlog.tail(300)})
                 else:
                     self._error(404, "not found")
             except Exception as exc:
@@ -575,6 +589,22 @@ def make_handler(ctl: "Controller"):
                     return
                 elif path == "/api/race":
                     self._json(start_race(ctl))
+                    return
+                elif path == "/api/train":
+                    self._json(train_now(ctl))
+                    return
+                elif path == "/api/spotlight":
+                    minutes = body.get("minutes")
+                    try:
+                        minutes = float(minutes) if minutes not in (None, "", 0, "0") else None
+                    except (TypeError, ValueError):
+                        raise BadRequest("minutes must be a number")
+                    if minutes is not None and not 1 <= minutes <= 24 * 60:
+                        raise BadRequest("between 1 minute and 24 hours")
+                    try:
+                        self._json(ctl.spotlight(str(body.get("animation", "")), minutes))
+                    except ValueError as exc:
+                        raise BadRequest(str(exc))
                     return
                 elif path == "/api/wifi/connect":
                     ssid, password = clean_wifi(body)

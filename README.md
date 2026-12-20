@@ -22,6 +22,7 @@ python run.py --display terminal           # simulator, even if config.toml says
 python run.py --seconds 10                 # quit after 10 seconds
 python run.py --no-web                     # without the settings web page
 python run.py --no-boot                    # skip the start-up screen
+python run.py --panels 2                   # a 2-panel display (128 wide), whatever config.toml says
 ```
 
 To try one screen by itself (it doesn't change config.toml), see [Try a screen](#try-a-screen).
@@ -77,9 +78,11 @@ card, or `pin` under `[web]` (any text, e.g. `pin = "pick-something"`).
 
 When the app starts, the panel shows **LED MATRIX** with a small byline and a loading
 bar, centered between two little chip logos whose pins light up and whose LEDs then
-cycle through the rainbow (on a single panel there's only room for the text). On the Pi the bar follows the Wi-Fi connection first ("CONNECTING TO WI-FI"), then
-each screen's first data ("LOADING WEATHER"). When it's done it shows the web page's
-address for a few seconds and the ticker starts. If there's no Wi-Fi it hands over to
+cycle through the rainbow (on a single panel there's only room for the text). On the Pi the bar follows the Wi-Fi connection first ("CONNECTING TO WI-FI", up to 30
+seconds), then each screen's first data ("LOADING WEATHER"), then "GETTING READY"
+while every screen's picture is drawn, so the scrolling is smooth from the start (up
+to 45 seconds in all). When it's done it shows the web page's address for a few
+seconds and the ticker starts. If there's no Wi-Fi it hands over to
 the Wi-Fi setup steps (below). It's never fully dark, even during an "off" dim time,
 so whoever plugs it in can see it working. Turn it off with `boot_screen = false`
 under `[display]`, or on the Display card. Code: `ledmatrix/boot.py`.
@@ -186,9 +189,10 @@ takes up no space.
 | finance | `finance/stocks` | Price and day change with company logos (Yahoo Finance) |
 | finance | `finance/gainers`, `losers`, `most-active`, `market-cap` | Today's top 16 movers (or biggest companies), each with its logo |
 | finance | `finance/crypto` | Top coins (or yours) with logos, 24-hour change and a 7-day chart (CoinGecko) |
-| fun | `fun/pixelart` | Pixel-art animations: aquarium, fireplace, Game of Life, falling code, lava lamp, city skyline, train, arcade scenes, your GIFs |
+| fun | `fun/pixelart` | Pixel-art animations, each with a matching strip before and after: aquarium, fireplace, Game of Life, falling code, lava lamp, city skyline, arcade scenes, your GIFs |
+| fun | `fun/pet` | A dog (or cat) that comes by between screens and does a trick: ball, frisbee, squirrel, snack, newspaper |
+| fun | `fun/train` | A little steam train that rolls through between screens |
 | fun | `fun/race` | A 6-lane horse (or rubber duck) race with a random winner; pick a color first |
-| fun | `fun/pet` | A virtual pet that walks, sleeps, gets hungry; feed it from the Play page |
 | entertainment | `entertainment/spotify` | Now playing with album art, progress and the device; hidden when nothing plays |
 | entertainment | `entertainment/steam` | Top games on sale: icon, rating, Steam-style price tag |
 | sports/football | `sports/football/packers-live` | Packers live scoreboard: an 8-bit stadium board with the score, clock, down and distance |
@@ -197,7 +201,7 @@ takes up no space.
 | sports/football | `sports/football/playoffs` | NFC playoff picture with playoff odds |
 | sports/football | `sports/football/playoffs-afc` | The same for the AFC |
 | sports/football | `sports/football/redzone` | Live games with a team inside the 20; hidden when none |
-| sports/football | `sports/football/nfl-scores` | Every NFL game this week: logos, records, live scores, kickoff times |
+| sports/football | `sports/football/nfl-scores` | Every NFL game this week; live ones show the drive on a mini field, down and distance, and who's likely to win |
 | sports/football | `sports/football/college` | This week's Top 25 games: rank, logo, record, score or kickoff |
 | sports/baseball | `sports/baseball/brewers` | Season record + standing, last/live game with the series, next game |
 | sports | `sports/basketball` | Today's NBA, WNBA and college games (one screen per league); `sports/basketball:nba` for one |
@@ -334,7 +338,7 @@ symbol and `[stocks.logos]` to use your own PNG from `assets/icons/`.
 | Screen | Shows |
 |---|---|
 | `packers-live` | An 8-bit stadium scoreboard with chasing marquee lights: 7-segment scores, the quarter and a red game clock, down and distance (red in the red zone), who has the ball, timeouts left, the last play scrolling by, and fireworks when the Packers score. Between games it counts down to the next kickoff; after one it shows the final. `only_live` under `[scoreboard]` hides it between games |
-| `nfl-scores` | Every NFL game this week, live ones first (`[nfl_scores]`) |
+| `nfl-scores` | Every NFL game this week, live ones first (`[nfl_scores]`). A live game shows a mini field (the offense always heading right; end zones in team colors, the red zone tinted): where the drive started, where the ball is, the line to gain, plus down and distance, the drive so far ("8 PLAYS 61 YDS 4:12") and the win probability. Finals and upcoming games are two short lines |
 | `basketball` | NBA, WNBA, men's and women's college: turn leagues on and off under `[basketball]` |
 | `tennis` | The Grand Slams (or every ATP and WTA event: `grand_slams_only = false` under `[tennis]`): live matches first, each with both players' photos and flags. Players ESPN has no photo of get a big flag |
 | `packers` | Last/live score, top performers with headshots, next game, win probability (ESPN FPI), DraftKings line and moneylines, both teams' injury reports |
@@ -361,58 +365,83 @@ leaving out coins pinned to the dollar), or the ones you list (`mode = "pick"`,
 7-day chart (CoinGecko, no key). The stocks screen also takes crypto (`BTC-USD`), but
 without logos or charts.
 
-## Pixel art, the race and the pet
+## Pixel art, the dog, the train and the race
 
 **Pixel art** (`fun/pixelart`) is one screen with a list of animations; tick the ones
-you like on the web page. Each time it comes around, the ticker stops on it while one
-plays (`seconds`, `per_turn` in a row), then scrolls on:
+you like on the web page. Each time it comes around, a strip that matches the
+animation scrolls in first (bubbles before the aquarium, embers before the fire, stars
+before the city...), the ticker stops while the animation plays, and the same kind of
+strip follows it out:
 
 | Animation | |
 |---|---|
 | Aquarium | Fish of several kinds, swaying plants, bubbles from a treasure chest, a shark (the fish scatter) or a submarine now and then. At night the water darkens, fish doze, jellyfish glow |
-| Fireplace | A crackling fire in a brick fireplace; stockings on the mantel in December |
+| Fireplace | A crackling fire in a brick fireplace |
 | Game of Life | Conway's Game of Life across the whole panel, with rainbow trails |
 | Falling code | Green characters raining down |
 | Lava lamp | Glowing blobs that drift, merge and split |
-| City skyline | A night city drifting by: windows coming on and off, blinking towers, traffic, shooting stars; sometimes neon |
-| Train | A steam train crossing the countryside with holiday cars in December, cargo otherwise, and your own banner car (`train_text`) |
+| City skyline | A city drifting by: windows coming on and off, blinking towers, traffic. Its look (`city_style`): neon, retro night (moon, shooting stars), sunset, rainy night, or a different one each time |
+| Mountains | Three ranges sliding past, snowy peaks; blue sky by day, a sunset in the evening, stars at night; birds |
+| Beach sunset | The sun setting over the ocean, a golden path on the water, waves, palm trees, a sailboat, gulls |
+| Desert night | A huge moon, a sky full of stars, mesas, saguaro cacti, shooting stars, a tumbleweed |
+| Snowy village | Snow falling on a village at night: warm windows, chimney smoke, snowy pines; a sleigh crosses the moon in December |
+| Northern lights | Curtains of green and pink rippling over a pine forest, reflected in a lake |
+| Synthwave | A striped 80s sun sinking behind neon mountains, a glowing grid rushing toward you |
 | Robot runner | An arcade attract mode: a little robot runs, jumps crates, spikes and gaps, bounces on critters and grabs coins |
 | Space battle | Two starfighter squadrons dogfighting with lasers and explosions |
 | Alien march | Rows of aliens marching down while a cannon picks them off |
 | Corner bounce | A logo bouncing off the edges, changing color at each wall; an exact corner hit sets off a celebration |
 | Your GIFs | Put `.gif` files in `assets/my-gifs/` (git never uploads it) or list links under `gif_links`; tick "Your GIFs" |
 
-- **Between every screen:** tick "Play a short animation between every screen"
-  (`between_screens`), and each break plays one for `between_seconds`.
-- **Fun-only times:** `fun_times` (days and times) shows only the pixel art, the pet and
-  the race then, for example weekend mornings.
-- To see just one animation: `python run.py --screens fun/pixelart:fire` (names:
-  aquarium, fire, life, code, lava, city, train, runner, space, aliens, bounce, gifs).
+- **How long:** `seconds` for all, or `<name>_seconds` for one (e.g. `aquarium_seconds = 40`),
+  up to an hour.
+- **Keep one up for a while:** on the Play page, pick an animation (or all of them taking
+  turns) and 5 minutes to 2 hours, or until you stop it. The ticker waits, then carries on.
+- **Between screens too:** tick "Also play a short one between screens" (`between_screens`,
+  `between_every`).
+- **Fun-only times:** `fun_times` (days and times) shows only the fun screens then.
+- To see one animation: `python run.py --screens fun/pixelart:fire` (names: aquarium,
+  fire, life, code, lava, city, runner, space, aliens, bounce, gifs).
 
-**The race** (`fun/race`): six lanes, each a color and a number. When it comes on,
-everyone has `pick_seconds` to pick, then the gun goes; the winner is random every time.
-Horses, rubber ducks, or both taking turns (`animal` under `[race]`).
+**The dog** (`fun/pet`) comes by between screens (after every `every` screens) and
+scrolls along with the ticker, doing a trick each time: chasing a ball, leaping for a
+frisbee, barking a squirrel up a tree, chasing a butterfly, a snack at mealtimes, the
+newspaper in the morning, asleep in its bed at night (`bedtime`, `wake_up`). `kind =
+"cat"` for a cat.
 
-**The pet** (`fun/pet`): a pixel dog or cat that walks back and forth, sits, barks,
-sleeps at night (`bedtime`, `wake_up`), and gets hungry and bored over the day. Its
-food and happiness meters show at the right. Remembered in `state/pet.json`.
+**The train** (`fun/train`) rolls through between screens (after every `every`
+screens): smoke puffing, wheels turning, holiday cars in December, cargo the rest of
+the year, and your own banner car (`banner` under `[train]`).
 
-**The Play page** (`http://<the Pi>:8080/play`, or the 🎮 button on the settings page)
-has big Feed / Play / Pat buttons for the pet and a "Start a race now" button. Each one
-brings that screen onto the panel right away.
+**The race** (`fun/race`): 4 lanes (`runners`, up to 6), each a color and a number. When
+it comes on, everyone has `pick_seconds` to pick, then the gun goes; the winner is random
+every time. Horses, rubber ducks, or both taking turns (`animal` under `[race]`).
+
+Every screen has its own days and times (**When it shows** on the web page), the fun
+ones too: for example the dog only on weekdays.
+
+**The Play page** (`http://<the Pi>:8080/play`, or the 🎮 button on the settings page):
+keep a pixel-art animation up for a while, pick the dog's next trick (ball, frisbee,
+squirrel, treat), start a race, or send the train through. Each one comes onto the panel
+right away.
 
 ## Daily learning, clocks, launches, updates, radar
 
-- **Daily learning** (`general/daily`): tick the topics under `[daily]`. Word of the day
+- **Daily learning** (`general/daily`): tick the topics under `[daily]`; each scrolls by as
+  its own screen with its own speed (`word_speed`, `quote_speed`...). Word of the day
   (Merriam-Webster; a built-in list if it can't be reached), a quote, a flag (flagcdn),
   this day in history and in sports (Wikipedia), a trivia question with the answer at
   the end (Open Trivia DB), and a phrase in Spanish, French, German, Italian or
   Portuguese (`language`).
 - **World clocks** (`general/clocks`): add clocks with a name and a time zone.
-- **Space launches** (`general/launches`): the next few launches by the companies or
-  agencies under `providers` (blank = all), with a live T-minus clock (Launch Library 2).
-- **Software updates** (`general/updates`): the latest changes on GitHub and whether
-  this device has them yet. Hidden when nothing changed in the last `days`.
+- **Space launches** (`general/launches`): the next 3 launches (`count`) by the companies
+  or agencies under `providers` (blank = all), with their logos (and the customer's,
+  e.g. NASA on a SpaceX launch), a live T-minus clock and where it launches from
+  (Launch Library 2; its list is kept for 20 minutes, as it allows 15 checks an hour).
+- **Software updates** (`general/updates`): what changed lately (what's been pushed to
+  GitHub) and whether this device has it yet: INSTALLS TONIGHT, then INSTALLED after
+  the nightly update. Hidden when nothing changed in the last `days`, unless `always`
+  is on ("software up to date").
 - **Weather radar** (`convenience/radar`): rain and snow over the last hour or so,
   looping over a dark map around the first weather city, with your spot blinking.
   `area` is close, region or wide (free radar stops at zoom level 7, about 200 miles
@@ -434,17 +463,19 @@ python run.py --display terminal --no-boot --screens finance/market-cap
 python run.py --display terminal --no-boot --screens finance/crypto
 python run.py --display terminal --no-boot --screens general/clocks
 python run.py --display terminal --no-boot --screens general/daily
+python run.py --display terminal --no-boot --screens general/daily:trivia
 python run.py --display terminal --no-boot --screens general/launches
 python run.py --display terminal --no-boot --screens general/updates
 python run.py --display terminal --no-boot --screens convenience/radar
 python run.py --display terminal --no-boot --screens fun/pixelart
 python run.py --display terminal --no-boot --screens fun/pixelart:aquarium
 python run.py --display terminal --no-boot --screens fun/race
-python run.py --display terminal --no-boot --screens fun/pet
+python run.py --display terminal --no-boot --screens general/clocks,fun/pet:frisbee,general/daily:word,fun/train
 ```
 
-Several at once, to see the ticker stop on the animated ones:
-`--screens general/clocks,fun/pixelart,finance/crypto`. The web page runs too
+The dog and the train come between other screens, so the last line shows them with a
+few others (`fun/pet:ball`, `:frisbee`, `:squirrel` or `:treat` picks its first trick).
+Tennis only has matches during the Grand Slams (or set `grand_slams_only = false`). The web page runs too
 (http://localhost:8080; the Play page is /play).
 
 ## Logos and pictures
@@ -575,6 +606,23 @@ with a keyboard.
      a newer version it downloads it, adds any new settings to config.toml, and
      restarts the ticker. `journalctl -u ledmatrix-update` shows what it did.
 
+## Error log
+
+The app keeps its own log of problems in `state/ledmatrix.log` (git never uploads it):
+each start (with the version it's running), errors in any screen with the details, a
+run that ended without shutting down properly (a crash, the power cut), the Pi's power
+dipping, and even crashes inside Python or a library (in `state/crash-detail.log`). A
+problem in one screen never stops the ticker: that screen just shows its last picture.
+
+Read it on the web page (Status > **Error log**; the latest problem of the last day
+shows there too, along with the Pi's power), or on the Pi:
+
+```
+cat ~/stock-sports-screen/state/ledmatrix.log
+journalctl -u ledmatrix -n 100            # what the service printed
+vcgencmd get_throttled                    # anything but 0x0: the power dipped
+```
+
 ## Reaching the Pi from somewhere else
 
 On its own, the Pi can only be reached from the network it's on. To reach it at
@@ -642,7 +690,7 @@ deploy/                     the Pi's services: install.sh, update.sh, nightly up
 assets/icons/               icons that ship with the code (PNG)
 assets/my-icons/            your own icons and logos (private: git ignores it)
 assets/my-gifs/             your own GIFs for the pixel-art screen (private)
-state/                      the virtual pet's state (private)
+state/                      the error log, the dog's next trick from the Play page (private)
 assets/custom-logos/        your own team logos (nfl/ for review, college/ in use)
 assets/maps/                NASA day and night world images
 assets/fonts/               BDF bitmap fonts
@@ -664,6 +712,7 @@ ledmatrix/
   boot.py                   start-up screen: LED MATRIX, chip logos and loading bar
   logo.py                   the chip logo (also the web page's icon)
   alerts.py                 full-panel flashing alerts
+  crashlog.py               the error log (state/ledmatrix.log), crash catching
   health.py                 device and data health (status screen, web page)
   wifi.py                   Wi-Fi on the Pi: join/forget networks, the setup network
   web/
@@ -735,7 +784,10 @@ ledmatrix/
       arcade.py             robot runner, space battle, alien march, corner bounce
       gifs.py               your own GIFs
       race.py               horse / duck race
-      pet.py                the virtual pet
+      scapes.py             mountains, beach, desert, snowy village, northern lights, synthwave
+      transitions.py        the strips before and after each animation (bubbles, embers...)
+      pet.py                the dog that comes by between screens
+      train.py              the train that rolls through between screens
 ```
 
 ## Adding a screen

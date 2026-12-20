@@ -118,7 +118,7 @@ class Aquarium(Animation):
             rx, rw = rng.randrange(width), rng.randint(6, 12)
             d.pieslice([rx, height - 7, rx + rw, height + 3], 180, 360,
                        fill=(50, 50, 60) if self.night else (100, 100, 110))
-        self.chest_x = rng.randrange(10, max(11, width - 20))
+        self.chest_x = round(self.core_x(rng.uniform(0.08, 0.85)))
         paste(self.bg, CHEST, self.chest_x, height - 7)
         self.plants = [(rng.randrange(width), rng.randint(6, 15), rng.uniform(0, math.tau),
                         rng.choice([(30, 170, 60), (60, 200, 90), (20, 120, 70)]))
@@ -137,6 +137,9 @@ class Aquarium(Animation):
         self.shark: dict | None = None
         self.sub: dict | None = None
         self.next_visitor = rng.uniform(3, 9)
+
+    def backdrop(self):
+        return self.bg
 
     def _new_fish(self, anywhere=False):
         r = self.rng
@@ -239,28 +242,45 @@ class Aquarium(Animation):
 
 # -- city skyline ---------------------------------------------------------------------------
 
+CITY_STYLES = ("neon", "retro", "sunset", "rain")
+
+
 class CitySkyline(Animation):
-    """A city at night drifting by: two layers of buildings with lit windows that come on
-    and off, blinking radio towers, a moon, twinkling stars, traffic on the street below,
-    and the odd shooting star. Sometimes retro, sometimes neon cyberpunk."""
+    """A city drifting by: two layers of buildings with lit windows that come on and off,
+    blinking radio towers, traffic on the street below. Four looks (city_style): neon
+    cyberpunk, a retro night with a moon and shooting stars, golden sunset, or a rainy
+    night with reflections on the wet street. "any" picks one each time."""
 
     title = "City skyline"
 
     def __init__(self, width, height, rng, options):
         super().__init__(width, height, rng, options)
-        self.neon = rng.random() < 0.5
+        style = options.get("city_style", "any")
+        self.style = style if style in CITY_STYLES else rng.choice(CITY_STYLES)
+        self.neon = self.style == "neon"
+        self.rain = self.style == "rain"
         if self.neon:
             self.sky = vgradient(width, height, (8, 0, 25), (70, 10, 80))
             far_col, near_col = (35, 15, 60), (10, 5, 22)
             lights = [(0, 220, 255), (255, 60, 200), (180, 120, 255), (255, 230, 120)]
+        elif self.style == "sunset":
+            self.sky = vgradient(width, height, (60, 30, 110), (255, 130, 50))
+            far_col, near_col = (90, 45, 80), (35, 18, 35)
+            lights = [(255, 210, 120), (255, 180, 80)]
+        elif self.rain:
+            self.sky = vgradient(width, height, (12, 14, 24), (35, 38, 50))
+            far_col, near_col = (30, 32, 44), (12, 12, 18)
+            lights = [(255, 200, 90), (200, 220, 255), (255, 170, 60)]
         else:
             self.sky = vgradient(width, height, (2, 4, 20), (25, 25, 60))
             far_col, near_col = (22, 24, 48), (8, 8, 18)
             lights = [(255, 200, 90), (255, 230, 160), (255, 170, 60), (200, 220, 255)]
         self.lights = lights
-        self.stars = [(rng.randrange(width), rng.randrange(height // 2), rng.uniform(0, 6)) for _ in
-                      range(width // 6)]
-        self.moon = (rng.randrange(width // 4, width - 10), rng.randint(2, 5))
+        self.stars = [] if self.style in ("sunset", "rain") else \
+            [(rng.randrange(width), rng.randrange(height // 2), rng.uniform(0, 6)) for _ in range(width // 6)]
+        self.drops = [[rng.uniform(0, width), rng.uniform(0, height), rng.uniform(40, 60)]
+                      for _ in range(width // 5)] if self.rain else []
+        self.moon = (round(self.core_x(rng.uniform(0.25, 0.9))), rng.randint(2, 5))
         span = max(width * 2, 400)
         self.far, self.far_windows, _ = self._layer(span, far_col, 0.25, (8, 22), dim=0.45)
         self.near, self.near_windows, self.towers = self._layer(span, near_col, 0.4, (10, 27), dim=1.0)
@@ -269,6 +289,9 @@ class CitySkyline(Animation):
         self.shooting: list[float] | None = None
         self.next_shot = rng.uniform(2, 6)
         self.twinkle = 0.0
+
+    def backdrop(self):
+        return self.sky
 
     def _layer(self, span, color, lit_share, heights, dim):
         img = Image.new("RGBA", (span, self.h), (0, 0, 0, 0))
@@ -291,7 +314,7 @@ class CitySkyline(Animation):
                 d.polygon([(x + bw // 2 - 2, top), (x + bw // 2, top - 5), (x + bw // 2 + 2, top)],
                           fill=color + (255,))
             for wy in range(top + 2, self.h - 2, 2):
-                for wx in range(x + 2, x + bw - 2, 2):
+                for wx in range(x + 2, min(x + bw - 2, span), 2):     # (the last building may run off the end)
                     on = r.random() < lit_share
                     c = scale(r.choice(self.lights), dim * r.uniform(0.6, 1.0))
                     windows.append((wx, wy, c, color))
@@ -327,8 +350,13 @@ class CitySkyline(Animation):
             self.next_shot = r.uniform(5, 12)
         if self.shooting:
             self.shooting[2] += dt
-            if self.shooting[2] > 0.7:
+            if self.shooting[2] > 0.7 or self.style in ("sunset", "rain"):
                 self.shooting = None
+        for drop in self.drops:
+            drop[1] += drop[2] * dt
+            drop[0] -= drop[2] * 0.2 * dt
+            if drop[1] > self.h:
+                drop[0], drop[1] = self.rng.uniform(0, self.w + 8), -2.0
 
     def _scrolled(self, layer: Image.Image, speed: float) -> Image.Image:
         off = int(self.t * speed) % self.span
@@ -346,8 +374,11 @@ class CitySkyline(Animation):
             b = 0.4 + 0.6 * (0.5 + 0.5 * math.sin(self.t * 2 + p))
             d.point((x, y), fill=scale((200, 200, 255), b))
         mx, my = self.moon
-        d.ellipse([mx, my, mx + 6, my + 6], fill=(240, 235, 200))
-        d.ellipse([mx + 2, my - 1, mx + 8, my + 5], fill=img.getpixel((min(self.w - 1, mx + 8), my + 8)))
+        if self.style == "sunset":
+            d.ellipse([mx - 2, 14, mx + 10, 26], fill=(255, 200, 90))
+        elif not self.rain:
+            d.ellipse([mx, my, mx + 6, my + 6], fill=(240, 235, 200))
+            d.ellipse([mx + 2, my - 1, mx + 8, my + 5], fill=img.getpixel((min(self.w - 1, mx + 8), my + 8)))
         if self.shooting:
             sx, sy, age = self.shooting
             hx, hy = sx - age * 60, sy + age * 20
@@ -369,6 +400,13 @@ class CitySkyline(Animation):
                 d.point((round(x), self.h - 1), fill=(255, 255, 220))
             else:
                 d.point((round(x), self.h - 1), fill=(255, 30, 30))
+        if self.rain:
+            for x, y, sp in self.drops:                                # streaks of rain
+                d.line([(round(x), round(y)), (round(x) + 1, round(y) - 2)], fill=(110, 120, 150))
+            for x in range(0, self.w, 2):                              # the wet street shines
+                c = img.getpixel((x, self.h - 4))
+                if max(c) > 120 and (x + int(self.t * 10)) % 5:
+                    d.point((x, self.h - 1), fill=scale(c, 0.5))
         return img
 
 

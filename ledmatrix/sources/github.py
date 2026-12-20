@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import ssl
 import subprocess
+import time
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
@@ -21,16 +23,28 @@ class Change:
     when: datetime
 
 
+def _tls():
+    """Certificates to check GitHub against. Windows' own list can lack the root GitHub's
+    certificate chains to (Windows fetches it only for its own programs), so the standard
+    certifi list is used when it's installed (pip install certifi)."""
+    try:
+        import certifi
+    except ImportError:
+        return None
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def recent_changes(repo: str, n: int = 5) -> list[Change]:
     req = urllib.request.Request(API.format(repo=repo, n=max(1, min(20, n))), headers=HEADERS)
-    for attempt in (1, 2):           # GitHub's servers differ; a second try usually reaches another
+    for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            with urllib.request.urlopen(req, timeout=20, context=_tls()) as resp:
                 data = json.load(resp)
             break
         except OSError:
             if attempt == 2:
                 raise
+            time.sleep(0.5)
     out = []
     for c in data:
         commit = c.get("commit") or {}

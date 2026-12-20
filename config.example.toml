@@ -215,6 +215,10 @@ name = "fun/pet"
 enabled = false
 
 [[screens]]
+name = "fun/train"
+enabled = true
+
+[[screens]]
 name = "general/status"
 enabled = false
 
@@ -322,46 +326,80 @@ version = "NIV"         # translation for the backup source (BibleGateway)
 # icon = "book"         # an icon instead of the built-in logo (a PNG name or an emoji word)
 
 # ---------------------------------------------------------------------------
-# FUN: PIXEL ART (animations; the ticker stops on each one while it plays)
-# Tick the ones you like (true = in the rotation). Your own GIFs: put .gif files in
-# assets/my-gifs/ (never uploaded) or list links in gif_links, and set gifs = true.
+# FUN: PIXEL ART (animations; a matching strip scrolls in before each one and out
+# after it, and the ticker stops while it plays)
+# Tick the ones you like (true = in the rotation); <name>_seconds = how long that one
+# plays (0 = seconds, below). Your own GIFs: put .gif files in assets/my-gifs/ (never
+# uploaded) or list links in gif_links, and set gifs = true.
 # ---------------------------------------------------------------------------
 [pixelart]
 aquarium = true
+aquarium_seconds = 0
 fire = true
+fire_seconds = 0
 life = true
+life_seconds = 0
 code = true
+code_seconds = 0
 lava = true
+lava_seconds = 0
 city = true
-train = true
+city_seconds = 0
+city_style = "any"          # "any", "neon", "retro", "sunset" or "rain"
+mountains = true
+mountains_seconds = 0
+beach = true
+beach_seconds = 0
+desert = true
+desert_seconds = 0
+winter = true
+winter_seconds = 0
+aurora = true
+aurora_seconds = 0
+synthwave = true
+synthwave_seconds = 0
 runner = true
+runner_seconds = 0
 space = true
+space_seconds = 0
 aliens = true
+aliens_seconds = 0
 bounce = true
+bounce_seconds = 0
 gifs = false
-seconds = 20                # each animation plays this long
+gifs_seconds = 0
+seconds = 20                # how long each animation plays
 per_turn = 1                # how many play in a row each time it comes around
 order = "shuffle"           # "shuffle" or "in order"
-train_text = ""             # a banner car on the train, e.g. "HAPPY BIRTHDAY"
-between_screens = false     # true = a short animation between every other screen
+between_screens = false     # true = also a short animation between screens
 between_seconds = 8
+between_every = 1           # ... after every this many screens
 tile_gifs = true
 gif_links = []
-# Fun-only times: only the pixel art, the pet and the race show, e.g.
+# Fun-only times: only the pixel art, the dog, the train and the race show, e.g.
 # fun_times = [{days = "weekends", start = "08:00", end = "11:00"}]
 fun_times = []
+
+# FUN: THE DOG comes by between screens and does a trick (ball, frisbee, squirrel, a
+# snack at mealtimes, the newspaper in the morning, asleep at night). Pick its next
+# trick on the Play page (/play). Its days and times: on its [[screens]] entry.
+[pet]
+name = "Pixel"
+kind = "dog"                # "dog" or "cat"
+every = 3                   # comes by after every this many screens
+bedtime = "21:30"
+wake_up = "07:00"
+
+# FUN: THE TRAIN rolls through between screens.
+[train]
+banner = ""                 # a banner car, e.g. "GO PACK GO"
+every = 5                   # after every this many screens
 
 # FUN: HORSE (OR DUCK) RACE. Start one now from the web page's Play page (/play).
 [race]
 animal = "horses"           # "horses", "ducks" or "both" (take turns)
+runners = 4                 # 2 to 6 lanes
 pick_seconds = 10           # time to pick a racer before the start
-
-# FUN: VIRTUAL PET. Feed it and play with it on the Play page (/play).
-[pet]
-name = "Pixel"
-kind = "dog"                # "dog" or "cat"
-bedtime = "21:30"
-wake_up = "07:00"
 
 # ---------------------------------------------------------------------------
 # SPORTS: PACKERS LIVE SCOREBOARD, ALL NFL SCORES, BASKETBALL, TENNIS
@@ -421,22 +459,32 @@ name = "Tokyo"
 zone = "Asia/Tokyo"
 
 [daily]
+# Each topic scrolls by as its own screen; <topic>_speed = its scroll speed (0 = the
+# screen's speed).
 word = true
+word_speed = 0
 quote = true
+quote_speed = 0
 flag = true
+flag_speed = 0
 history = true
+history_speed = 0
 sports_history = true
+sports_history_speed = 0
 trivia = true
+trivia_speed = 0
 phrase = true
+phrase_speed = 0
 language = "es"             # es, fr, de, it or pt
 
 [launches]
-count = 4
+count = 3
 providers = "SpaceX, NASA, Rocket Lab, Blue Origin, ULA"   # "" = every launch
 
 [updates]
 repo = "ChrisMaxel/led-matrix"
 days = 3                    # hidden when nothing changed in this many days
+always = false              # true = show "software up to date" even then
 
 # ---------------------------------------------------------------------------
 # CONVENIENCE: WEATHER RADAR (around the first weather city)

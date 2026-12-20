@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import os
 from collections import deque
-from datetime import date
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -122,15 +121,15 @@ class CodeRain(Animation):
         self.rows = height // self.CELL_H + 1
         self.img = Image.new("RGB", (width, height))
         self.drops = [self._new_drop(start=True) for _ in range(self.cols)]
-        # Trails fade toward green.
-        self.fade = ([round(v * 0.80) for v in range(256)] + [round(v * 0.93) for v in range(256)]
-                     + [round(v * 0.82) for v in range(256)])
+        # Trails fade toward green (slowly: the drops are slow too).
+        self.fade = ([round(v * 0.86) for v in range(256)] + [round(v * 0.955) for v in range(256)]
+                     + [round(v * 0.88) for v in range(256)])
         self.since_fade = 0.0
 
     def _new_drop(self, start=False):
         r = self.rng
         return {"y": r.uniform(-self.rows * 2, self.rows) if start else r.uniform(-8, -1),
-                "speed": r.uniform(4, 11), "cell": None}
+                "speed": r.uniform(1.8, 4.5), "cell": None}
 
     def step(self, dt):
         super().step(dt)
@@ -176,7 +175,7 @@ LOG_END = (170, 110, 60)
 
 
 class Fireplace(Animation):
-    """A crackling fire in a brick fireplace, with stockings on the mantel in December.
+    """A crackling fire in a brick fireplace.
 
     The fire is a 'heat' picture: every step it rises a row, blurs, and cools by a
     drifting noise pattern; new heat comes in along the bottom. Colors come from the heat.
@@ -217,7 +216,7 @@ class Fireplace(Animation):
         self.sparks: list[list[float]] = []
 
     def _frame(self) -> Image.Image:
-        """Bricks around the opening, the mantel, logs, and (in December) stockings."""
+        """Bricks around the opening, the mantel and the logs."""
         w, h = self.w, self.h
         img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
@@ -242,16 +241,6 @@ class Fireplace(Animation):
             d.rectangle([lx, h - 4, lx + lw, h - 2], fill=LOG + (255,))
             d.point((lx, h - 3), fill=LOG_END + (255,))
             d.point((lx + lw, h - 3), fill=LOG_END + (255,))
-        if date.today().month == 12 and self.x0 >= 10:
-            colors = [(220, 30, 40), (30, 160, 60), (220, 30, 40), (30, 160, 60)]
-            spots = [self.x0 // 2 - 3, self.x1 + (self.w - self.x1) // 2 - 3]
-            if span > 160:
-                spots += [self.x0 + span // 3, self.x0 + 2 * span // 3]
-            for n, sx in enumerate(spots):
-                c = colors[n % len(colors)]
-                st = sprite(["wwwww", "ccccc", "ccccc", "ccccc", "cccccc", "ccccccc", ".cccccc"],
-                            {"w": (235, 235, 235), "c": c})
-                paste(img, st, sx, self.top)
         return img
 
     def _burn(self):

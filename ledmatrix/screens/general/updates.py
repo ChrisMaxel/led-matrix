@@ -1,6 +1,7 @@
-"""Software updates: the latest changes to this project on GitHub, and whether this
-device has them yet (it updates itself every night around 4 AM). Hidden when nothing
-has changed lately.
+"""Software updates: what changed in this project lately (the latest changes pushed to
+GitHub), and whether this device has them yet. The Pi updates itself every night around
+4 AM, so after you push a change this says INSTALLS TONIGHT, and the next day INSTALLED.
+Hidden when nothing changed in the last few days (unless "always" is on).
 
     [chip] SOFTWARE UPDATE  2 HOURS AGO     INSTALLED
     [chip] Add crypto and market movers screens
@@ -36,24 +37,43 @@ def ago(when: datetime, now: datetime) -> str:
 class UpdatesScreen(Screen):
     refresh_interval = 1800.0
 
-    def __init__(self, repo: str = "ChrisMaxel/led-matrix", days: int = 3, count: int = 3):
+    def __init__(self, repo: str = "ChrisMaxel/led-matrix", days: int = 3, count: int = 3, always: bool = False):
         self.repo = repo.strip().strip("/")
         self.days = max(1, int(days))
         self.count = max(1, min(10, int(count)))
+        self.always = always
         self.changes: list[github.Change] | None = None
+        self.latest: github.Change | None = None
         self.running = ""
 
     def update_data(self) -> None:
         cutoff = datetime.now(timezone.utc) - timedelta(days=self.days)
-        changes = github.recent_changes(self.repo, self.count + 5)
+        changes = [c for c in github.recent_changes(self.repo, self.count + 5)
+                   if not c.message.lower().startswith("merge")]
         self.running = github.running_version()
-        self.changes = [c for c in changes if c.when >= cutoff and not c.message.lower().startswith("merge")][:self.count]
+        self.latest = changes[0] if changes else None
+        behind = bool(self.running and self.latest and self.latest.sha != self.running)
+        recent = [c for c in changes if c.when >= cutoff][:self.count]
+        if behind and not recent:
+            recent = changes[:1]                 # an update is waiting: always say so
+        self.changes = recent
 
     def draw(self, canvas: Canvas) -> int:
         if self.changes is None:
-            return 0 if self.last_error else self.draw_status(canvas, "UPDATES")
+            if self.last_error:
+                return canvas.draw_text("SOFTWARE UPDATES: CAN'T REACH GITHUB RIGHT NOW", 0, TWO_LINES[0] + 8,
+                                        LABEL, FONT_MEDIUM)
+            return self.draw_status(canvas, "UPDATES")
         if not self.changes:
-            return 0
+            if not self.always or not self.latest:
+                return 0
+            from ...logo import draw as draw_chip
+
+            draw_chip(canvas, 0, 4, 2.0)
+            now = datetime.now(timezone.utc)
+            w = canvas.draw_text("SOFTWARE UP TO DATE", 30, TWO_LINES[0], GREEN)
+            return 30 + max(w, canvas.draw_text(f"LAST CHANGE {ago(self.latest.when, now)}: "
+                                                f"{plain(self.latest.message)}", 30, TWO_LINES[1], LABEL, FONT_MEDIUM))
         from ...logo import draw as draw_chip
 
         draw_chip(canvas, 0, 4, 2.0)

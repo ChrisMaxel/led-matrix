@@ -170,3 +170,169 @@ BASKETBALL_LEAGUES = {
     "college_men": ("mens-college-basketball", ("COLLEGE", "HOOPS")),
     "college_women": ("womens-college-basketball", ("WOMEN'S", "COLLEGE")),
 }
+
+
+# -- football: every game, live ones with the drive on a mini field ------------------------
+
+GRASS: Color = (0, 55, 14)
+YARD_LINE: Color = (0, 95, 28)
+MIDFIELD: Color = (0, 130, 40)
+RED_ZONE: Color = (70, 8, 8)
+SCRIMMAGE: Color = (60, 130, 255)
+FIRST_DOWN: Color = (255, 220, 0)
+BALL: Color = (200, 110, 40)
+AMBER: Color = (255, 170, 40)
+END_ZONE = 6                     # pixels per end zone; the field is 1 pixel per yard
+SMALL_LOGO = 12
+
+
+def _dim(color: Color, k: float) -> Color:
+    return tuple(round(c * k) for c in color)  # type: ignore[return-value]
+
+
+class FootballScoresScreen(Screen):
+    """Every NFL game this week. Live games show the drive on a mini field (the offense
+    always heads right): where it started, where the ball is, the line to gain, plus
+    down and distance, the drive so far and who's likely to win. Other games are two
+    short lines: the teams and scores, then FINAL or the kickoff time.
+
+        NFL     | [MIA]MIA 7 ▸[GB]GB 28   Q4 3:24 | [IND] IND 14   FINAL
+        SCORES  | [===field====]  3RD & 7        | [TEN] TEN 20
+                | 8 PLAYS 61 YDS 4:12   GB 92%    |
+    """
+
+    refresh_interval = 600.0
+
+    def __init__(self, max_games: int = 16, live_only: bool = False, league: str = "nfl",
+                 label: tuple[str, str] = ("NFL", "SCORES")):
+        from .league_assets import LeagueAssets
+
+        self.league = league
+        self.label = label
+        self.name = label[0]
+        self.max_games = max_games
+        self.live_only = live_only
+        self.games: list[tuple[espn.ScoreGame, espn.LiveGame]] | None = None
+        self.assets = LeagueAssets("football", league, logo_size=SMALL_LOGO)
+
+    def update_data(self) -> None:
+        pairs = espn.scoreboard_full("football", self.league)
+        if self.live_only:
+            pairs = [p for p in pairs if p[0].state == "in"]
+        order = {"in": 0, "post": 1, "pre": 2}
+        pairs.sort(key=lambda p: (order.get(p[0].state, 3), p[0].start.timestamp() if p[0].state == "pre" else 0))
+        pairs = pairs[:self.max_games]
+        self.assets.load([t.abbr for g, _ in pairs for t in (g.away, g.home)])
+        self.games = pairs
+        self.refresh_interval = 30.0 if any(g.state == "in" for g, _ in pairs) else 600.0
+
+    # -- drawing ---------------------------------------------------------------------------
+
+    def draw(self, canvas: Canvas) -> int:
+        if self.games is None:
+            return self.draw_status(canvas, f"{self.label[0]} SCORES")
+        if not self.games:
+            return 0
+        x = max(canvas.draw_text(self.label[0], 0, LINE_Y[0], WHITE),
+                canvas.draw_text(self.label[1], 0, LINE_Y[1], LABEL))
+        now = datetime.now().astimezone()
+        for game, live in self.games:
+            x = LeagueScoresScreen._divider(canvas, x)
+            if game.state == "in":
+                x = self._live(canvas, x, game, live)
+            else:
+                x = self._short(canvas, x, game, now)
+        return x
+
+    def _live(self, canvas: Canvas, left: int, g: espn.ScoreGame, live: espn.LiveGame) -> int:
+        from ...fonts import FONT_3X5, FONT_5X7
+
+        # Row 1: [logo] MIA 7  ▸[logo] GB 28   Q4 3:24
+        x = left
+        for team in (g.away, g.home):
+            logo = self.assets.logo(team.abbr)
+            if logo:
+                draw_logo(canvas, logo, x, 0)
+                x += SMALL_LOGO + 2
+            x += canvas.draw_text(team.abbr, x, 3, self.assets.color(team.abbr), FONT_5X7) + 3
+            x += canvas.draw_text(team.score, x, 3, WHITE, FONT_5X7)
+            if live.possession == team.abbr:                     # who has the ball
+                for dy in range(3):
+                    canvas.set_pixel(x + 2, 5 + dy, AMBER)
+                canvas.set_pixel(x + 3, 6, AMBER)
+            x += 8
+        quarter = f"Q{live.period}" if live.period <= 4 else "OT"
+        clock = f"{quarter} {live.clock}" if live.clock and "end" not in live.detail.lower() else live.detail.upper()
+        x += canvas.draw_text(clock.upper(), x, 3, LIVE, FONT_5X7)
+        w1 = x - left
+
+        # Row 2: the field, then down & distance
+        offense = live.possession
+        defense = g.home.abbr if offense == g.away.abbr else g.away.abbr
+        fw = 0
+        if offense:
+            fw = self._field(canvas, left, 13, live, self.assets.color(offense), self.assets.color(defense))
+            down = (live.down_text or "").upper()
+            fw += 5 + canvas.draw_text(down, left + fw + 5, 14, (255, 80, 80) if live.red_zone else AMBER, FONT_5X7)
+
+        # Row 3: the drive so far, and the win probability
+        drive = live.drive_text.upper().replace(",", "").replace("YARDS", "YDS").replace("YARD", "YD")
+        x = left + canvas.draw_text(drive, left, 25, LABEL, FONT_3X5)
+        if live.home_win is not None:
+            fav, pct = (g.home, live.home_win) if live.home_win >= 0.5 else (g.away, 1 - live.home_win)
+            x += 6 if drive else 0
+            x += canvas.draw_text(f"{fav.abbr} {round(pct * 100)}%", x, 25, self.assets.color(fav.abbr), FONT_3X5)
+        return left + max(w1, fw, x - left)
+
+    def _field(self, canvas: Canvas, x0: int, y0: int, live: espn.LiveGame, off_color: Color,
+               def_color: Color, h: int = 9) -> int:
+        """The field, 1 pixel per yard, offense heading right. Returns its width."""
+        canvas.fill_rect(x0, y0, END_ZONE, h, _dim(off_color, 0.45))
+        canvas.fill_rect(x0 + END_ZONE, y0, 100, h, GRASS)
+        canvas.fill_rect(x0 + END_ZONE + 100, y0, END_ZONE, h, _dim(def_color, 0.45))
+        if live.red_zone:
+            canvas.fill_rect(x0 + END_ZONE + 80, y0, 20, h, RED_ZONE)
+        for yd in range(10, 100, 10):
+            color = MIDFIELD if yd == 50 else YARD_LINE
+            for y in range(y0, y0 + h):
+                canvas.set_pixel(x0 + END_ZONE + yd, y, color)
+        ball = x0 + END_ZONE + 100 - max(0, min(100, live.yards_to_goal))
+        mid = y0 + h // 2
+        if live.drive_start is not None and live.drive_start > live.yards_to_goal:   # the drive so far
+            start = x0 + END_ZONE + 100 - live.drive_start
+            canvas.fill_rect(start, mid - 1, ball - start, 3, _dim(off_color, 0.9))
+            for y in range(y0 + 1, y0 + h - 1):
+                canvas.set_pixel(start, y, (200, 200, 200))
+        if 0 < live.distance and live.yards_to_goal - live.distance > 0:              # line to gain
+            for y in range(y0, y0 + h):
+                canvas.set_pixel(ball + live.distance, y, FIRST_DOWN)
+        for y in range(y0, y0 + h):                                                    # line of scrimmage
+            canvas.set_pixel(ball, y, SCRIMMAGE)
+        canvas.fill_rect(ball - 1, mid - 1, 3, 3, BALL)
+        canvas.set_pixel(ball, mid - 1, WHITE)
+        return 100 + 2 * END_ZONE
+
+    def _short(self, canvas: Canvas, left: int, g: espn.ScoreGame, now: datetime) -> int:
+        """[logo] MIA 7   FINAL   /   [logo] GB 28   (or the kickoff time and TV)."""
+        x = left
+        teams = (g.away, g.home)
+        ys = (1, 17)
+        for team, y in zip(teams, ys):
+            logo = self.assets.logo(team.abbr)
+            if logo:
+                draw_logo(canvas, logo, x, y + 1)
+        x += SMALL_LOGO + 4
+        name_w = max(canvas.draw_text(t.abbr, x, LINE_Y[i], self.assets.color(t.abbr) if g.state != "post" or t.winner
+                                      else LOSER, FONT_MEDIUM) for i, t in enumerate(teams))
+        x += name_w + 5
+        if g.state == "post":
+            score_w = max(FONT_MEDIUM.text_width(t.score) for t in teams)
+            for i, t in enumerate(teams):
+                canvas.draw_text(t.score, x + score_w - FONT_MEDIUM.text_width(t.score), LINE_Y[i],
+                                 WHITE if t.winner else LOSER, FONT_MEDIUM)
+            x += score_w + 7
+            top, bottom = g.detail.upper(), ""
+        else:
+            top, bottom = kickoff(g, now), g.broadcast.upper()
+        return x + max(canvas.draw_text(top, x, LINE_Y[0], LABEL if g.state == "post" else WHITE, FONT_MEDIUM),
+                       canvas.draw_text(bottom, x, LINE_Y[1], LABEL, FONT_MEDIUM))

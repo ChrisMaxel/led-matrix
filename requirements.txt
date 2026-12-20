@@ -4,6 +4,7 @@ tomlkit                 # saving settings from the web page (keeps config.toml's
 icalendar               # calendar screen
 recurring-ical-events   # calendar screen: repeating events
 tzdata                  # world clocks on Windows (Linux has the time zones built in)
+certifi                 # up-to-date certificates (the updates screen reaching GitHub from Windows)
 
 # On the Raspberry Pi you also need rpi-rgb-led-matrix, which is installed from
 # source (it isn't on PyPI). See README > Raspberry Pi.

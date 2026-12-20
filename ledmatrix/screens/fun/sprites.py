@@ -33,6 +33,13 @@ class Animation:
     def __init__(self, width: int, height: int, rng: random.Random, options: dict):
         self.w, self.h, self.rng, self.options = width, height, rng, options
         self.t = 0.0
+        # The part that's on the panel while the ticker stops (a scene drawn wider than the
+        # panel fades in and out on either side): put the moon, the sun, the palms in here.
+        self.core = options.get("core", (0, width))
+
+    def core_x(self, frac: float) -> float:
+        """A spot across the panel's part: 0 = its left edge, 1 = its right edge."""
+        return self.core[0] + frac * (self.core[1] - self.core[0])
 
     def step(self, dt: float) -> None:
         """Move everything along by dt seconds."""
@@ -41,6 +48,11 @@ class Animation:
     def image(self) -> Image.Image:
         """The current picture: an RGB image, width x height."""
         raise NotImplementedError
+
+    def backdrop(self) -> Image.Image | None:
+        """Its unchanging background (water, sky), if it has one: the strips before and
+        after it fade this in and out, so it blends into the ticker."""
+        return None
 
 
 def sprite(rows: list[str], palette: dict[str, Color]) -> Image.Image:

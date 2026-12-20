@@ -144,7 +144,13 @@
   <section class="card">
     <h2>Status</h2>
     <div id="status" class="grid"></div>
+    <div id="problem" class="muted small" hidden style="margin-top:8px"></div>
     <div id="screen-health"></div>
+    <details id="logbox" style="margin-top:10px" ontoggle="if (this.open) loadLog()">
+      <summary class="muted">Error log (crashes and errors, newest at the bottom)</summary>
+      <pre id="log" style="max-height:340px;overflow:auto;white-space:pre-wrap;font-size:12px"></pre>
+      <button class="small" onclick="loadLog()">Refresh</button>
+    </details>
   </section>
 
   <section class="card" id="wifi-card" hidden>
@@ -389,6 +395,14 @@ function renderNotices() {
   $("notices").replaceChildren(...n);
 }
 
+async function loadLog() {
+  try {
+    const r = await api("/api/log");
+    $("log").textContent = r.text;
+    $("log").scrollTop = $("log").scrollHeight;
+  } catch (e) { $("log").textContent = "Couldn't load the log: " + e.message; }
+}
+
 function renderStatus() {
   const s = S.status;
   const ok = s.ok;
@@ -406,7 +420,10 @@ function renderStatus() {
     ["App up", s.app_uptime],
     ["Frames/sec", s.fps],
     ["Brightness", s.dim >= 1 ? "Normal" : (s.dim === 0 ? "Off (dim time)" : "Dimmed")],
+    ...(s.power ? [["Power", s.power]] : []),
   ];
+  $("problem").hidden = !s.problem;
+  $("problem").textContent = s.problem ? "Latest problem (last 24 hours): " + s.problem : "";
   $("status").innerHTML = items.map(([k, v]) => `<div class="stat"><span class="muted">${k}</span><b>${esc(v)}</b></div>`).join("");
   const rows = s.screens.map(r => `<tr><td>${esc(r.screen)}</td><td>${r.active ? "" : "<span class='muted'>off schedule</span>"}</td>
       <td style="color:var(--${r.ok ? "good" : "bad"})">${r.ok ? "OK" : esc(r.error)}</td><td class="muted">${esc(r.updated)}</td></tr>`);
@@ -654,6 +671,8 @@ function fieldInput(fd, obj, onChange, bind) {
   const wrap = (...input) => h("div", { class: "field" + (wide ? " wide" : "") },
     h("label", { for: id }, fd.label), ...input, fd.help ? h("div", { class: "muted small" }, fd.help) : null);
   switch (fd.kind) {
+    case "spacer":
+      return h("div", { class: "field", "aria-hidden": "true" });
     case "bool":
       return h("div", { class: "field" }, h("label", { class: "check" },
         h("input", { type: "checkbox", ...common, checked: !!value, onchange: ev => set(ev.target.checked, ev.target) }),

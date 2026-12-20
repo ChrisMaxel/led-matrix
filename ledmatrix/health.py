@@ -98,10 +98,49 @@ def screen_status(app) -> list[dict]:
     return rows
 
 
+_throttle_cache: tuple[float, int | None] = (-1e9, None)
+
+
+def throttled() -> int | None:
+    """The Pi's power and heat warning flags (vcgencmd get_throttled), or None off a Pi.
+    1 = under-voltage now, 0x10000 = under-voltage since it started; 4/0x40000 = slowed
+    down (heat or power)."""
+    global _throttle_cache
+    now = time.monotonic()
+    if now - _throttle_cache[0] < 30:
+        return _throttle_cache[1]
+    value = None
+    try:
+        import subprocess
+
+        out = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=3)
+        if out.returncode == 0 and "=" in out.stdout:
+            value = int(out.stdout.strip().split("=")[1], 16)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        value = None
+    _throttle_cache = (now, value)
+    return value
+
+
+def power_note(flags: int | None) -> str:
+    if flags is None:
+        return ""
+    if flags & 0x1:
+        return "Too little power right now"
+    if flags & 0x10000:
+        return "Power dipped since it started"
+    if flags & 0x40004:
+        return "Slowed down (heat or power)"
+    return "OK"
+
+
 def snapshot(app=None, web_url: str = "", internet: bool | None = None) -> dict:
+    from . import crashlog
+
     screens = screen_status(app) if app else []
     failing = [r for r in screens if r["active"] and not r["ok"]]
     temp = cpu_temp()
+    power = power_note(throttled())
     return {
         "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "web_url": web_url,
@@ -117,5 +156,7 @@ def snapshot(app=None, web_url: str = "", internet: bool | None = None) -> dict:
         "dim": getattr(getattr(app, "display", None), "dim", 1.0),
         "screens": screens,
         "failing": failing,
-        "ok": not failing and (temp is None or temp < 75),
+        "power": power,
+        "problem": crashlog.recent_problem(),
+        "ok": not failing and (temp is None or temp < 75) and power in ("", "OK"),
     }

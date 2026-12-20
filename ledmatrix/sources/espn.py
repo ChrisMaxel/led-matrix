@@ -219,6 +219,9 @@ class LiveGame:
     timeouts: dict[str, int] = field(default_factory=dict)   # abbreviation -> timeouts left
     ball_on: str = ""        # e.g. "GB 35"
     last_play: str = ""
+    drive_start: int | None = None   # yards to go when this drive started (with yards_to_goal: progress)
+    drive_text: str = ""     # e.g. "12 plays, 31 yards, 4:06"
+    home_win: float | None = None    # chance the home team wins, 0-1
 
 
 def _yards_to_goal(possession_text: str, offense: str) -> int | None:
@@ -232,49 +235,61 @@ def _yards_to_goal(possession_text: str, offense: str) -> int | None:
     return 100 - yard if side == offense else yard
 
 
+def _live_game(event: dict) -> LiveGame | None:
+    """One scoreboard event -> a LiveGame (the situation on the field), or None."""
+    comp = event["competitions"][0]
+    by_id, sides = {}, {}
+    for c in comp["competitors"]:
+        t = c["team"]
+        side = Side(t["abbreviation"], t.get("shortDisplayName", ""), c.get("homeAway", ""),
+                    _score(c.get("score")), bool(c.get("winner")))
+        by_id[str(t.get("id", c.get("id")))] = side
+        sides[side.home_away] = side
+    if "home" not in sides or "away" not in sides:
+        return None
+    status = comp.get("status") or event.get("status", {})
+    sit = comp.get("situation") or {}
+    offense = by_id.get(str(sit.get("possession", "")))
+    ytg = _yards_to_goal(sit.get("possessionText", ""), offense.abbr if offense else "")
+    timeouts = {}
+    for side in ("home", "away"):
+        left = sit.get(f"{side}Timeouts")
+        if left is not None:
+            timeouts[sides[side].abbr] = int(left)
+    last = sit.get("lastPlay") or {}
+    drive = last.get("drive") or {}
+    if str((last.get("team") or {}).get("id", "")) != str(sit.get("possession", "")):
+        drive = {}                    # the ball just changed hands: that drive was the other team's
+    start_text = (drive.get("start") or {}).get("text", "")
+    drive_start = _yards_to_goal(start_text, offense.abbr if offense else "") if start_text else None
+    prob = (last.get("probability") or {}).get("homeWinPercentage")
+    return LiveGame(
+        id=event["id"],
+        state=status.get("type", {}).get("state", "pre"),
+        period=int(status.get("period") or 0),
+        clock=status.get("displayClock", ""),
+        away=sides["away"],
+        home=sides["home"],
+        possession=offense.abbr if offense else "",
+        down_text=sit.get("shortDownDistanceText", ""),
+        yards_to_goal=ytg if ytg is not None else (20 if sit.get("isRedZone") else 0),
+        distance=int(sit.get("distance") or 0),
+        red_zone=bool(sit.get("isRedZone")),
+        detail=status.get("type", {}).get("shortDetail", ""),
+        start=datetime.fromisoformat(event["date"].replace("Z", "+00:00")) if event.get("date") else None,
+        timeouts=timeouts,
+        ball_on=sit.get("possessionText", ""),
+        last_play=last.get("text", ""),
+        drive_start=drive_start,
+        drive_text=drive.get("description", ""),
+        home_win=float(prob) if prob is not None else None,
+    )
+
+
 def scoreboard(sport: str, league: str) -> list[LiveGame]:
     """Today's games for the whole league, including live field position."""
     data = _get(f"{BASE}/{sport}/{league}/scoreboard")
-    games = []
-    for event in data.get("events", []):
-        comp = event["competitions"][0]
-        by_id, sides = {}, {}
-        for c in comp["competitors"]:
-            t = c["team"]
-            side = Side(t["abbreviation"], t.get("shortDisplayName", ""), c.get("homeAway", ""),
-                        _score(c.get("score")), bool(c.get("winner")))
-            by_id[str(t.get("id", c.get("id")))] = side
-            sides[side.home_away] = side
-        if "home" not in sides or "away" not in sides:
-            continue
-        status = comp.get("status") or event.get("status", {})
-        sit = comp.get("situation") or {}
-        offense = by_id.get(str(sit.get("possession", "")))
-        ytg = _yards_to_goal(sit.get("possessionText", ""), offense.abbr if offense else "")
-        timeouts = {}
-        for side in ("home", "away"):
-            left = sit.get(f"{side}Timeouts")
-            if left is not None:
-                timeouts[sides[side].abbr] = int(left)
-        games.append(LiveGame(
-            id=event["id"],
-            state=status.get("type", {}).get("state", "pre"),
-            period=int(status.get("period") or 0),
-            clock=status.get("displayClock", ""),
-            away=sides["away"],
-            home=sides["home"],
-            possession=offense.abbr if offense else "",
-            down_text=sit.get("shortDownDistanceText", ""),
-            yards_to_goal=ytg if ytg is not None else (20 if sit.get("isRedZone") else 0),
-            distance=int(sit.get("distance") or 0),
-            red_zone=bool(sit.get("isRedZone")),
-            detail=status.get("type", {}).get("shortDetail", ""),
-            start=datetime.fromisoformat(event["date"].replace("Z", "+00:00")) if event.get("date") else None,
-            timeouts=timeouts,
-            ball_on=sit.get("possessionText", ""),
-            last_play=(sit.get("lastPlay") or {}).get("text", ""),
-        ))
-    return games
+    return [g for g in (_live_game(e) for e in data.get("events", [])) if g]
 
 
 # -- league scoreboard (rankings, records, logos) ---------------------------------
@@ -307,43 +322,56 @@ class ScoreGame:
         return min(r for r in (self.away.rank, self.home.rank, 99) if r)
 
 
+def _score_game(event: dict) -> ScoreGame | None:
+    """One scoreboard event -> a ScoreGame (teams with logos, records, ranks), or None."""
+    comp = event["competitions"][0]
+    sides = {}
+    for c in comp["competitors"]:
+        t = c["team"]
+        rank = (c.get("curatedRank") or {}).get("current")
+        records = c.get("records") or []
+        sides[c.get("homeAway", "")] = ScoreTeam(
+            id=str(t.get("id", "")),
+            abbr=t.get("abbreviation", "?"),
+            logo_url=t.get("logo", ""),
+            color=t.get("color", ""),
+            rank=rank if rank and rank <= 25 else None,
+            record=records[0].get("summary", "") if records else "",
+            score=_score(c.get("score")),
+            winner=bool(c.get("winner")),
+        )
+    if "home" not in sides or "away" not in sides:
+        return None
+    status = comp.get("status") or event.get("status", {})
+    broadcasts = comp.get("broadcasts") or []
+    return ScoreGame(
+        id=event["id"],
+        start=datetime.fromisoformat(event["date"].replace("Z", "+00:00")),
+        time_valid=bool(event.get("timeValid", comp.get("timeValid", True))),
+        state=status.get("type", {}).get("state", "pre"),
+        detail=status.get("type", {}).get("shortDetail", ""),
+        away=sides["away"],
+        home=sides["home"],
+        broadcast=(broadcasts[0].get("names") or [""])[0] if broadcasts else "",
+    )
+
+
 def scoreboard_games(sport: str, league: str) -> list[ScoreGame]:
     """This week's games from a league scoreboard (for college football: the
     games involving Top 25 teams), with rankings, records and logos."""
     data = _get(f"{BASE}/{sport}/{league}/scoreboard")
-    games = []
-    for event in data.get("events", []):
-        comp = event["competitions"][0]
-        sides = {}
-        for c in comp["competitors"]:
-            t = c["team"]
-            rank = (c.get("curatedRank") or {}).get("current")
-            records = c.get("records") or []
-            sides[c.get("homeAway", "")] = ScoreTeam(
-                id=str(t.get("id", "")),
-                abbr=t.get("abbreviation", "?"),
-                logo_url=t.get("logo", ""),
-                color=t.get("color", ""),
-                rank=rank if rank and rank <= 25 else None,
-                record=records[0].get("summary", "") if records else "",
-                score=_score(c.get("score")),
-                winner=bool(c.get("winner")),
-            )
-        if "home" not in sides or "away" not in sides:
-            continue
-        status = comp.get("status") or event.get("status", {})
-        broadcasts = comp.get("broadcasts") or []
-        games.append(ScoreGame(
-            id=event["id"],
-            start=datetime.fromisoformat(event["date"].replace("Z", "+00:00")),
-            time_valid=bool(event.get("timeValid", comp.get("timeValid", True))),
-            state=status.get("type", {}).get("state", "pre"),
-            detail=status.get("type", {}).get("shortDetail", ""),
-            away=sides["away"],
-            home=sides["home"],
-            broadcast=(broadcasts[0].get("names") or [""])[0] if broadcasts else "",
-        ))
-    return games
+    return [g for g in (_score_game(e) for e in data.get("events", [])) if g]
+
+
+def scoreboard_full(sport: str, league: str) -> list[tuple[ScoreGame, LiveGame]]:
+    """Both views of every game, from one download: teams (logos, records) and the field."""
+    data = _get(f"{BASE}/{sport}/{league}/scoreboard")
+    out = []
+    for e in data.get("events", []):
+        a, b = _score_game(e), _live_game(e)
+        if a and b:
+            out.append((a, b))
+    return out
 
 
 def league_teams(sport: str, league: str) -> dict[str, TeamInfo]:
