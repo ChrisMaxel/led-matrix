@@ -12,6 +12,9 @@ What counts as new:
     screens already offered are listed in config.seen.json, next to config.toml.
     The first time this runs, anything it adds comes in turned off.
 
+It also takes out screens that no longer exist (the 3D printer, the simulated red
+zone) and their settings.
+
 Lists you fill in yourself (weather cities, traffic routes, calendars, and screens
 for one route or city such as "traffic:work") are left alone. On the Pi this runs
 after every update (deploy/update.sh); on Windows, double-click update-config.bat.
@@ -25,7 +28,9 @@ import sys
 
 from . import config, settings
 
-USER_LISTS = {("weather", "cities"), ("traffic", "routes"), ("calendar", "calendars")}
+USER_LISTS = {("weather", "cities"), ("traffic", "routes"), ("calendar", "calendars"), ("clocks", "clocks")}
+RETIRED_SECTIONS = ("printer",)        # settings of screens that were taken out
+RETIRED = {"printer", "redzone-sim"}   # the screens themselves (also in screens/registry.py)
 SEEN_NAME = "config.seen.json"
 
 
@@ -62,6 +67,21 @@ def _merge_table(mine, example, path: str, changes: list[str]) -> None:
         changes.append(f"added {where}")
 
 
+def _retire(mine, changes: list[str]) -> None:
+    """Take out screens that no longer exist, and their settings."""
+    screens = mine.get("screens")
+    if screens is not None:
+        for i in reversed(range(len(screens))):
+            name = str(screens[i].get("name", ""))
+            if name.lower().partition(":")[0].rpartition("/")[2] in RETIRED:
+                del screens[i]
+                changes.append(f"removed screen {name} (no longer available)")
+    for key in RETIRED_SECTIONS:
+        if key in mine:
+            del mine[key]
+            changes.append(f"removed [{key}] (its screen is no longer available)")
+
+
 def update(mine, example, seen: set[str], first_run: bool) -> list[str]:
     """Change `mine` (config.toml, parsed with tomlkit) in place. Returns what changed."""
     import tomlkit
@@ -78,11 +98,14 @@ def update(mine, example, seen: set[str], first_run: bool) -> list[str]:
         elif _is_table(item) and _is_table(mine[key]):
             _merge_table(mine[key], item, key, changes)
 
+    _retire(mine, changes)
     have = {str(s.get("name", "")) for s in mine.get("screens", [])}
     for entry in example.get("screens", []):
         name = str(entry.get("name", ""))
         if not name or ":" in name:
             continue                          # one route or city: depends on your own lists
+        if name.lower().rpartition("/")[2] in RETIRED:
+            continue
         if name in have:
             seen.add(name)
             continue
@@ -119,7 +142,7 @@ def main(argv: list[str]) -> int:
     if not changes:
         print("config.toml is up to date.")
     else:
-        print(("Would add:" if check else "Added to config.toml:") + "".join(f"\n  {c}" for c in changes))
+        print(("Would change:" if check else "Changed config.toml:") + "".join(f"\n  {c}" for c in changes))
     if not check:
         if changes:
             settings.save_text(tomlkit.dumps(mine))

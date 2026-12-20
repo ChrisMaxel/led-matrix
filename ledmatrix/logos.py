@@ -96,6 +96,14 @@ def shrink(source: bytes, size: int, kind: str = "logo") -> "Image.Image":
     kind="face": crop a headshot photo to a square around the head.
     """
     img = Image.open(io.BytesIO(source)).convert("RGBA")
+    if kind == "flag":
+        # A flag: the whole rectangle (its color bands touch the edges), fitted, keeping shape.
+        rgb = img.convert("RGB")
+        rgb.thumbnail((size, size), Image.LANCZOS)
+        rgb = ImageEnhance.Color(rgb).enhance(1.25)
+        out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        out.paste(rgb, ((size - rgb.width) // 2, (size - rgb.height) // 2))
+        return out
     if kind == "photo":
         # Album art, game icons: crop to a centered square, keep the picture as is.
         rgb = img.convert("RGB")

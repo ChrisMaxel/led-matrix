@@ -100,7 +100,8 @@
 </head>
 <body>
 <main>
-  <h1><img src="/logo.png" alt="" width="32" height="32" style="image-rendering:pixelated"> LED Matrix <span id="overall" class="pill">…</span></h1>
+  <h1><img src="/logo.png" alt="" width="32" height="32" style="image-rendering:pixelated"> LED Matrix <span id="overall" class="pill">…</span>
+    <a href="/play" class="pill" style="margin-left:auto;text-decoration:none" title="Feed the pet, start a race">🎮 Play</a></h1>
 
   <div id="pinbox" class="card" hidden>
     <h2>Enter password</h2>
@@ -690,6 +691,28 @@ function fieldInput(fd, obj, onChange, bind) {
           "+ " + (fd.add || "Add")));
       draw();
       return h("div", { class: "field wide" }, h("label", {}, fd.label), box, list,
+        fd.help ? h("div", { class: "muted small" }, fd.help) : null);
+    }
+    case "lines": {
+      // A short list, one per line (GIF links).
+      const ta = h("textarea", { ...common, rows: 3, spellcheck: "false", style: "min-height:72px",
+        oninput: ev => set(ev.target.value.split("\n").map(x => x.trim()).filter(Boolean), ev.target) });
+      ta.value = (Array.isArray(value) ? value : []).join("\n");
+      return h("div", { class: "field wide" }, h("label", { for: id }, fd.label), ta,
+        fd.help ? h("div", { class: "muted small" }, fd.help) : null);
+    }
+    case "times": {
+      // Days and times, edited like a screen's "When it shows".
+      const holder = { times: Array.isArray(value) ? value.map(w => ({ ...w })) : [] };
+      obj[fd.key] = holder.times;
+      const box = h("div");
+      const draw = () => box.replaceChildren(
+        ...holder.times.map((w, k) => windowRow(holder, w, k, draw, onChange)),
+        holder.times.length ? null : h("p", { class: "muted small" }, "None."),
+        h("button", { class: "small auto", onclick: () => {
+          holder.times.push({ days: "weekends", start: "09:00", end: "12:00" }); onChange(); draw(); } }, "+ Add a time"));
+      draw();
+      return h("div", { class: "field wide" }, h("label", {}, fd.label), box,
         fd.help ? h("div", { class: "muted small" }, fd.help) : null);
     }
     case "secret": {

@@ -1,35 +1,17 @@
 """Screens, grouped by category:
 
-    general/            text, world day/night map, Bible verse of the day
-    convenience/        weather, traffic, calendar, 3D printer
-    finance/            stocks
+    general/            text, world map, Bible verse, world clocks, daily learning,
+                        space launches, software updates, device status
+    convenience/        weather, weather radar, severe weather alerts, traffic, calendar
+    finance/            stocks, market movers, crypto
     entertainment/      spotify, steam
-    sports/             shared: team scores (any league), team news, logos/colors
-    sports/football/    red zone, playoff picture, college scores
-    sports/baseball/    (teams use sports/team.py; see registry.py)
+    fun/                pixel art, horse/duck race, virtual pet
+    sports/             team scores (any league), all scores in a league, tennis, team news
+    sports/football/    Packers live scoreboard, red zone, playoff picture, college scores
 
-See registry.py for the names you can put in SCREENS (run.py).
+registry.py has every name you can put in config.toml's [[screens]] list.
 """
 
-from .base import Screen
-from .convenience.calendar import CalendarScreen
-from .convenience.printer import PrinterScreen
-from .convenience.traffic import TrafficScreen
-from .convenience.weather import WeatherScreen
-from .entertainment.spotify import SpotifyScreen
-from .entertainment.steam import SteamSalesScreen
-from .finance.stocks import StocksScreen
-from .general.bible import BibleVerseScreen
-from .general.text import TextScreen
-from .general.worldmap import WorldMapScreen
-from .sports.football.college import CollegeScoresScreen
-from .sports.football.playoffs import PlayoffScreen
-from .sports.football.redzone import RedZoneScreen
-from .sports.news import TeamNewsScreen
-from .sports.team import TeamScreen
+from .base import AnimatedScreen, Screen
 
-__all__ = [
-    "Screen", "TextScreen", "WorldMapScreen", "BibleVerseScreen", "PrinterScreen", "WeatherScreen", "TrafficScreen", "CalendarScreen", "StocksScreen",
-    "SpotifyScreen", "SteamSalesScreen", "TeamScreen", "TeamNewsScreen", "PlayoffScreen",
-    "RedZoneScreen", "CollegeScoresScreen",
-]
+__all__ = ["Screen", "AnimatedScreen"]

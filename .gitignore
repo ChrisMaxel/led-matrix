@@ -5,6 +5,10 @@ config.toml.tmp
 config.seen.json
 # Icons that are yours (a company logo, a photo): put them in assets/my-icons/
 assets/my-icons/
+# Your own GIFs for the pixel-art screen
+assets/my-gifs/
+# The virtual pet's hunger and happiness
+state/
 
 # --- Downloaded and generated files: they come back by themselves ------------------
 assets/cache/

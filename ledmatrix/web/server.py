@@ -32,6 +32,10 @@ if TYPE_CHECKING:
     from ..controller import Controller
 
 PAGE = Path(__file__).with_name("index.html")
+PLAY_PAGE = Path(__file__).with_name("play.html")
+# Tailscale (and similar private VPNs) give each device a 100.64.x.x-100.127.x.x address:
+# reaching the page that way means you're on your own private network from anywhere.
+TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 MAX_BODY = 512 * 1024
 SETUP_NETWORK = ipaddress.ip_network(f"{wifi.SETUP_ADDRESS}/24", strict=False)
 
@@ -50,6 +54,8 @@ def on_home_network(address: str, local: str = "") -> bool:
     if ip is None:
         return False
     if ip.is_private or ip.is_loopback or ip.is_link_local:
+        return True
+    if ip.version == 4 and ip in TAILSCALE:
         return True
     # Home IPv6 gives every device a public address. Devices on the same network
     # share the first 64 bits, so a phone that reached ledticker.local over IPv6
@@ -269,6 +275,8 @@ def clean_screens(items) -> list[dict]:
             raise BadRequest("screens: expected a list of screens")
         name = _text(item.get("name"), 120)
         base, colon, arg = name.partition(":")
+        if base.rpartition("/")[2] in registry.RETIRED:
+            continue                          # taken out of the app (the 3D printer...): drop it
         if base not in catalog and base not in shorts:
             raise BadRequest(f"unknown screen {name!r}")
         if colon and not arg.strip():
@@ -370,6 +378,12 @@ def save(body: dict) -> None:
             for key, value in vals.items():
                 if fields.is_map(name, key):
                     settings.put_map(sec, key, value)
+                elif fields.is_times(name, key):
+                    if value:
+                        if not (key in sec and settings.same(sec[key], value)):
+                            settings.put(sec, key, settings.inline_list(value))
+                    elif key in sec:
+                        del sec[key]
                 elif not fields.is_list(name, key):
                     _put(sec, key, value)
                 elif key in sec and settings.same(sec[key], value):
@@ -379,6 +393,37 @@ def save(body: dict) -> None:
                 elif key in sec:
                     del sec[key]
     settings.edit(change)
+
+
+# -- the Play page: the pet and the race ----------------------------------------------
+
+def play_state(ctl: "Controller") -> dict:
+    from ..screens.fun import pet
+    from ..screens.fun.race import RaceScreen
+
+    cfg = ctl.cfg.get("pet", {})
+    on = {type(s).__name__ for s in ctl.app.screens}
+    return {"pet": pet.summary(pet.load(cfg), cfg), "pet_on": "PetScreen" in on,
+            "race_on": "RaceScreen" in on, "race_animal": ctl.cfg.get("race", {}).get("animal", "horses")}
+
+
+def pet_action(ctl: "Controller", action: str) -> dict:
+    from ..screens.fun import pet
+
+    if action not in ("feed", "play", "pat"):
+        raise BadRequest("unknown action")
+    result = pet.act(action, ctl.cfg.get("pet", {}))
+    return {**result, "shown": ctl.show_screen(pet.PetScreen)}
+
+
+def start_race(ctl: "Controller") -> dict:
+    from ..screens.fun.race import RaceScreen
+
+    race = next((s for s in ctl.app.screens if isinstance(s, RaceScreen)), None)
+    if race is None:
+        return {"ok": False, "shown": False}
+    race.restart = True
+    return {"ok": True, "shown": ctl.show_screen(RaceScreen)}
 
 
 def _saved(ctl: "Controller") -> None:
@@ -457,9 +502,10 @@ def make_handler(ctl: "Controller"):
         # -- GET --
         def do_GET(self):  # noqa: N802
             url = urllib.parse.urlparse(self.path)
-            if url.path in ("/", "/index.html"):
+            if url.path in ("/", "/index.html", "/play"):
                 if self._allowed(api=False, write=False):
-                    self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                    page = PLAY_PAGE if url.path == "/play" else PAGE
+                    self._send(200, page.read_bytes(), "text/html; charset=utf-8")
                 return
             if url.path in ("/logo.png", "/favicon.ico"):
                 if self._allowed(api=False, write=False):
@@ -496,6 +542,8 @@ def make_handler(ctl: "Controller"):
                 elif url.path == "/api/wifi":
                     rescan = urllib.parse.parse_qs(url.query).get("scan", [""])[0] == "1"
                     self._json(wifi.overview(rescan))
+                elif url.path == "/api/play":
+                    self._json(play_state(ctl))
                 else:
                     self._error(404, "not found")
             except Exception as exc:
@@ -522,6 +570,12 @@ def make_handler(ctl: "Controller"):
                     _saved(ctl)
                 elif path == "/api/test-alert":
                     ctl.test_alert()
+                elif path == "/api/pet":
+                    self._json(pet_action(ctl, str(body.get("action", ""))))
+                    return
+                elif path == "/api/race":
+                    self._json(start_race(ctl))
+                    return
                 elif path == "/api/wifi/connect":
                     ssid, password = clean_wifi(body)
                     wifi.start_join(ssid, password, bool(body.get("hidden")))

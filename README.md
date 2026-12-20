@@ -21,12 +21,16 @@ python run.py --screens weather,stocks     # try other screens without changing 
 python run.py --display terminal           # simulator, even if config.toml says rgbmatrix
 python run.py --seconds 10                 # quit after 10 seconds
 python run.py --no-web                     # without the settings web page
+python run.py --no-boot                    # skip the start-up screen
 ```
+
+To try one screen by itself (it doesn't change config.toml), see [Try a screen](#try-a-screen).
 
 Press **Ctrl+C** to quit. The terminal simulator runs at 30 frames a second
 (terminals can't draw faster); the real panel runs at `fps`. Needs Python 3.11+.
-`pip install -r requirements.txt` adds Pillow (logos and pictures), tomlkit (saving
-from the web page) and the libraries for the calendar and printer screens.
+`pip install -r requirements.txt` adds Pillow (logos and pictures; the pixel art,
+race, pet, radar and Packers scoreboard need it), tomlkit (saving from the web page),
+the calendar libraries and tzdata (time zones for the world clocks on Windows).
 
 **All settings live in `config.toml`:** which screens show and when, the panel,
 brightness and dim times, and each screen's own settings. Change them from the **web page**
@@ -51,7 +55,7 @@ on your home network (the status screen shows the exact address). From there you
   it shows (as many times a day as you like) and its own scroll speed
 - open a screen to change its own settings right there: weather cities (found by
   "City, ST" or ZIP code), stock tickers, traffic routes, how many Steam games,
-  calendars, the printer, college games, and so on
+  calendars, college games, pixel-art animations, and so on
 - dim the panel with a slider (it changes right away), and set times to dim it or
   turn it off, like overnight
 - change the panel settings, the start-up screen and the Pi's panel hardware
@@ -170,22 +174,34 @@ takes up no space.
 | general | `general/worldmap` | World map with day and night (and city lights), home marked |
 | general | `general/bible` | Bible App verse of the day |
 | general | `general/status` | Device health: web address, internet, CPU, memory, failing data |
+| general | `general/clocks` | World clocks: the cities you pick, with day/night and the day there |
+| general | `general/daily` | Daily learning: word, quote, flag, history, sports history, trivia, a phrase to learn |
+| general | `general/launches` | Upcoming rocket launches with a live T-minus countdown and a pixel rocket |
+| general | `general/updates` | This project's latest changes on GitHub, and whether this device has them yet |
 | convenience | `convenience/weather` | Per city: now (temp + feels like, UV, air quality), today's high/low, forecast in 3-hour steps (Open-Meteo); `weather:naples` for one city |
 | convenience | `convenience/traffic` | Live drive time per route (TomTom); `traffic:work` for one route |
 | convenience | `convenience/calendar` | Your Google calendars, next 7 days, grouped by day |
-| convenience | `convenience/printer` | Bambu Lab printer progress while printing; hidden when idle |
+| convenience | `convenience/radar` | Weather radar: the last hour or so of rain and snow looping over a map of your area |
 | convenience | `convenience/alerts` | Severe weather warnings (National Weather Service); hidden when none |
 | finance | `finance/stocks` | Price and day change with company logos (Yahoo Finance) |
+| finance | `finance/gainers`, `losers`, `most-active`, `market-cap` | Today's top 16 movers (or biggest companies), each with its logo |
+| finance | `finance/crypto` | Top coins (or yours) with logos, 24-hour change and a 7-day chart (CoinGecko) |
+| fun | `fun/pixelart` | Pixel-art animations: aquarium, fireplace, Game of Life, falling code, lava lamp, city skyline, train, arcade scenes, your GIFs |
+| fun | `fun/race` | A 6-lane horse (or rubber duck) race with a random winner; pick a color first |
+| fun | `fun/pet` | A virtual pet that walks, sleeps, gets hungry; feed it from the Play page |
 | entertainment | `entertainment/spotify` | Now playing with album art, progress and the device; hidden when nothing plays |
 | entertainment | `entertainment/steam` | Top games on sale: icon, rating, Steam-style price tag |
+| sports/football | `sports/football/packers-live` | Packers live scoreboard: an 8-bit stadium board with the score, clock, down and distance |
 | sports/football | `sports/football/packers` | Last/live score, top performers, next game, odds, injuries |
 | sports/football | `sports/football/packers-news` | Packers headlines from the last 24 hours: headline, author, summary |
 | sports/football | `sports/football/playoffs` | NFC playoff picture with playoff odds |
 | sports/football | `sports/football/playoffs-afc` | The same for the AFC |
 | sports/football | `sports/football/redzone` | Live games with a team inside the 20; hidden when none |
-| sports/football | `sports/football/redzone-sim` | A simulated red-zone drive, to see the look any time |
+| sports/football | `sports/football/nfl-scores` | Every NFL game this week: logos, records, live scores, kickoff times |
 | sports/football | `sports/football/college` | This week's Top 25 games: rank, logo, record, score or kickoff |
 | sports/baseball | `sports/baseball/brewers` | Season record + standing, last/live game with the series, next game |
+| sports | `sports/basketball` | Today's NBA, WNBA and college games (one screen per league); `sports/basketball:nba` for one |
+| sports | `sports/tennis` | Grand Slam (or every ATP/WTA) matches: headshots with flags, set scores |
 
 Short names work too (`weather`, `packers`, ...). Set a screen's scroll speed on
 the web page, with `speed` on its `[[screens]]` entry, or under `[speeds]`.
@@ -226,7 +242,7 @@ delay. The drive time is shown big, colored green / yellow / red by traffic, wit
   website's own icon, or a PNG you drop in `assets/my-icons/` (see Icons below).
 - **Live data:** needs a free TomTom API key (https://developer.tomtom.com). Put it
   in `config.toml` or the `TOMTOM_API_KEY` environment variable. Without a key,
-  routes show a simulation marked **SIM**.
+  the route just says it needs one.
 - **Colors:** TomTom pinpoints only incidents and jams, so the route is tinted by
   its overall status, with reported jams drawn on top where they are. The delay is
   the current drive time minus the drive time on empty roads.
@@ -296,19 +312,6 @@ the reference in gold on top, the whole verse on one line underneath. The Bible 
 this reads its verse-of-the-day page; if that ever stops working, BibleGateway's
 free verse of the day is used instead. Use your own logo with `icon` under `[bible]`.
 
-## Bambu printer
-
-Shows the print while it runs: state, job name, ETA, filament (with its color),
-layer and a progress bar. It shows FINISHED / FAILED for 30 minutes afterwards,
-then hides until the next print.
-
-1. `pip install paho-mqtt`
-2. On the printer: **Settings > LAN Only Mode** on, then **Developer Mode** on. Current
-   Bambu firmware only lets other apps read the printer this way. It turns off Bambu
-   Handy and cloud printing; Bambu Studio keeps working over your network.
-3. Fill in `[printer]` in `config.toml`: the printer's IP address and access code
-   (on the same LAN screen) and its serial number (Settings > Device).
-
 ## Stocks
 
 List your tickers in `config.toml`:
@@ -330,17 +333,119 @@ symbol and `[stocks.logos]` to use your own PNG from `assets/icons/`.
 
 | Screen | Shows |
 |---|---|
+| `packers-live` | An 8-bit stadium scoreboard with chasing marquee lights: 7-segment scores, the quarter and a red game clock, down and distance (red in the red zone), who has the ball, timeouts left, the last play scrolling by, and fireworks when the Packers score. Between games it counts down to the next kickoff; after one it shows the final. `only_live` under `[scoreboard]` hides it between games |
+| `nfl-scores` | Every NFL game this week, live ones first (`[nfl_scores]`) |
+| `basketball` | NBA, WNBA, men's and women's college: turn leagues on and off under `[basketball]` |
+| `tennis` | The Grand Slams (or every ATP and WTA event: `grand_slams_only = false` under `[tennis]`): live matches first, each with both players' photos and flags. Players ESPN has no photo of get a big flag |
 | `packers` | Last/live score, top performers with headshots, next game, win probability (ESPN FPI), DraftKings line and moneylines, both teams' injury reports |
 | `packers-news` | Packers headlines from the last 24 hours (`max_age_hours` under `[news]`) with author and summary |
 | `playoffs`, `playoffs-afc` | Division leaders, wild cards, and teams in the hunt, each with ESPN FPI playoff odds (Packers underlined) |
 | `redzone` | Every live NFL game with a team inside the 20; takes no space when there are none |
-| `redzone-sim` | A simulated drive (plays, scores, new matchups), marked **SIM** |
 | `college` | Top 25 games this week: live first, then finals, then upcoming. Settings under `[college]` |
 | `brewers` | Record and standing, last (or live) game, next game. In the off-season, last season's final game and record |
 
 The team screens (`packers`, `brewers`) share `ledmatrix/screens/sports/team.py`, so
 another team is one line in `registry.py`, e.g.
 `TeamScreen("basketball", "nba", "mil", "BUCKS", leaders=False, preview=False, record=True)`.
+
+## Market movers and crypto
+
+`finance/gainers`, `finance/losers`, `finance/most-active` and `finance/market-cap` each
+show today's top 16 US stocks in that list (Yahoo Finance's ready-made screens), with
+logos, the change and the price (the market value for `market-cap`). How many: `count`
+under `[movers]`.
+
+`finance/crypto` shows the biggest coins by market value (`top = 3` under `[crypto]`,
+leaving out coins pinned to the dollar), or the ones you list (`mode = "pick"`,
+`coins = ["BTC", "ETH", "DOGE"]`), each with its logo, the 24-hour change and a little
+7-day chart (CoinGecko, no key). The stocks screen also takes crypto (`BTC-USD`), but
+without logos or charts.
+
+## Pixel art, the race and the pet
+
+**Pixel art** (`fun/pixelart`) is one screen with a list of animations; tick the ones
+you like on the web page. Each time it comes around, the ticker stops on it while one
+plays (`seconds`, `per_turn` in a row), then scrolls on:
+
+| Animation | |
+|---|---|
+| Aquarium | Fish of several kinds, swaying plants, bubbles from a treasure chest, a shark (the fish scatter) or a submarine now and then. At night the water darkens, fish doze, jellyfish glow |
+| Fireplace | A crackling fire in a brick fireplace; stockings on the mantel in December |
+| Game of Life | Conway's Game of Life across the whole panel, with rainbow trails |
+| Falling code | Green characters raining down |
+| Lava lamp | Glowing blobs that drift, merge and split |
+| City skyline | A night city drifting by: windows coming on and off, blinking towers, traffic, shooting stars; sometimes neon |
+| Train | A steam train crossing the countryside with holiday cars in December, cargo otherwise, and your own banner car (`train_text`) |
+| Robot runner | An arcade attract mode: a little robot runs, jumps crates, spikes and gaps, bounces on critters and grabs coins |
+| Space battle | Two starfighter squadrons dogfighting with lasers and explosions |
+| Alien march | Rows of aliens marching down while a cannon picks them off |
+| Corner bounce | A logo bouncing off the edges, changing color at each wall; an exact corner hit sets off a celebration |
+| Your GIFs | Put `.gif` files in `assets/my-gifs/` (git never uploads it) or list links under `gif_links`; tick "Your GIFs" |
+
+- **Between every screen:** tick "Play a short animation between every screen"
+  (`between_screens`), and each break plays one for `between_seconds`.
+- **Fun-only times:** `fun_times` (days and times) shows only the pixel art, the pet and
+  the race then, for example weekend mornings.
+- To see just one animation: `python run.py --screens fun/pixelart:fire` (names:
+  aquarium, fire, life, code, lava, city, train, runner, space, aliens, bounce, gifs).
+
+**The race** (`fun/race`): six lanes, each a color and a number. When it comes on,
+everyone has `pick_seconds` to pick, then the gun goes; the winner is random every time.
+Horses, rubber ducks, or both taking turns (`animal` under `[race]`).
+
+**The pet** (`fun/pet`): a pixel dog or cat that walks back and forth, sits, barks,
+sleeps at night (`bedtime`, `wake_up`), and gets hungry and bored over the day. Its
+food and happiness meters show at the right. Remembered in `state/pet.json`.
+
+**The Play page** (`http://<the Pi>:8080/play`, or the 🎮 button on the settings page)
+has big Feed / Play / Pat buttons for the pet and a "Start a race now" button. Each one
+brings that screen onto the panel right away.
+
+## Daily learning, clocks, launches, updates, radar
+
+- **Daily learning** (`general/daily`): tick the topics under `[daily]`. Word of the day
+  (Merriam-Webster; a built-in list if it can't be reached), a quote, a flag (flagcdn),
+  this day in history and in sports (Wikipedia), a trivia question with the answer at
+  the end (Open Trivia DB), and a phrase in Spanish, French, German, Italian or
+  Portuguese (`language`).
+- **World clocks** (`general/clocks`): add clocks with a name and a time zone.
+- **Space launches** (`general/launches`): the next few launches by the companies or
+  agencies under `providers` (blank = all), with a live T-minus clock (Launch Library 2).
+- **Software updates** (`general/updates`): the latest changes on GitHub and whether
+  this device has them yet. Hidden when nothing changed in the last `days`.
+- **Weather radar** (`convenience/radar`): rain and snow over the last hour or so,
+  looping over a dark map around the first weather city, with your spot blinking.
+  `area` is close, region or wide (free radar stops at zoom level 7, about 200 miles
+  across on 5 panels).
+
+## Try a screen
+
+Each of these runs just that screen in the simulator, without the start-up screen and
+without changing config.toml (Ctrl+C to stop):
+
+```
+python run.py --display terminal --no-boot --screens sports/football/packers-live
+python run.py --display terminal --no-boot --screens sports/football/nfl-scores
+python run.py --display terminal --no-boot --screens sports/basketball
+python run.py --display terminal --no-boot --screens sports/tennis
+python run.py --display terminal --no-boot --screens finance/gainers
+python run.py --display terminal --no-boot --screens finance/losers
+python run.py --display terminal --no-boot --screens finance/market-cap
+python run.py --display terminal --no-boot --screens finance/crypto
+python run.py --display terminal --no-boot --screens general/clocks
+python run.py --display terminal --no-boot --screens general/daily
+python run.py --display terminal --no-boot --screens general/launches
+python run.py --display terminal --no-boot --screens general/updates
+python run.py --display terminal --no-boot --screens convenience/radar
+python run.py --display terminal --no-boot --screens fun/pixelart
+python run.py --display terminal --no-boot --screens fun/pixelart:aquarium
+python run.py --display terminal --no-boot --screens fun/race
+python run.py --display terminal --no-boot --screens fun/pet
+```
+
+Several at once, to see the ticker stop on the animated ones:
+`--screens general/clocks,fun/pixelart,finance/crypto`. The web page runs too
+(http://localhost:8080; the Play page is /play).
 
 ## Logos and pictures
 
@@ -386,6 +491,14 @@ ship with the code. Emoji art is [Twemoji](https://github.com/jdecked/twemoji)
 (CC-BY 4.0), found with the [emojibase](https://emojibase.dev) keyword index (MIT),
 both from the jsDelivr CDN; website icons come from Google's or DuckDuckGo's favicon
 service. Code: `ledmatrix/sources/iconsearch.py`.
+
+Other free sources the screens use (no keys): radar from [RainViewer](https://www.rainviewer.com)
+over maps by [CARTO](https://carto.com) (map data © OpenStreetMap contributors), coin
+prices from [CoinGecko](https://www.coingecko.com), launches from
+[The Space Devs](https://thespacedevs.com) Launch Library 2, trivia from
+[Open Trivia DB](https://opentdb.com) (CC BY-SA 4.0), the word of the day from
+Merriam-Webster, "on this day" from Wikipedia, flags from [flagcdn](https://flagcdn.com),
+and scores, logos and player photos from ESPN.
 
 ## Fonts
 
@@ -462,6 +575,42 @@ with a keyboard.
      a newer version it downloads it, adds any new settings to config.toml, and
      restarts the ticker. `journalctl -u ledmatrix-update` shows what it did.
 
+## Reaching the Pi from somewhere else
+
+On its own, the Pi can only be reached from the network it's on. To reach it at
+another house (to update it now, restart it, change settings), install
+[Tailscale](https://tailscale.com) (free for personal use) on the Pi and on your PC.
+It makes a private network just between your own devices, through the internet; nothing
+is opened up on the router. Easiest while the Pi is still on your own Wi-Fi:
+
+1. On the Pi (over SSH):
+
+   ```
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up --ssh --hostname ledmatrix
+   sudo tailscale set --auto-update
+   ```
+
+   `tailscale up` prints a link: open it and sign in (Google, Microsoft, GitHub...).
+2. On the PC: install Tailscale from https://tailscale.com/download and sign in with the
+   same account.
+3. At https://login.tailscale.com/admin/machines, open the Pi's **...** menu and choose
+   **Disable key expiry**, so it never needs signing in again.
+
+Then, from anywhere:
+
+```
+ssh pi@ledmatrix                                          # a shell on the Pi
+ssh pi@ledmatrix "sudo ~/stock-sports-screen/deploy/update.sh"   # update now
+ssh pi@ledmatrix "sudo systemctl restart ledmatrix"       # restart the ticker
+ssh pi@ledmatrix "journalctl -u ledmatrix -n 50"          # what it's been doing
+```
+
+and the settings page is at http://ledmatrix:8080 (Tailscale's addresses count as
+home, so the page lets them in; keep a password on it). **update-pi.bat** tries
+`ledmatrix.local` first and then `ledmatrix` over Tailscale. The Pi only shares itself:
+nothing else on the other network can be reached.
+
 ## Updates
 
 Make changes on your computer, test them in the simulator, then push them to GitHub.
@@ -469,9 +618,11 @@ Every Pi running the ticker picks them up overnight. To update one right away, r
 `sudo ~/stock-sports-screen/deploy/update.sh` on it, or double-click **update-pi.bat**
 on a Windows PC on the same network.
 
-- Updates never touch `config.toml`, `assets/my-icons/` or the download caches.
+- Updates never touch `config.toml`, `assets/my-icons/`, `assets/my-gifs/`, the pet
+  (`state/`) or the download caches.
 - New screens and settings in `config.example.toml` are added to config.toml
-  (turned off or on, as the example has them); nothing you've set changes.
+  (turned off or on, as the example has them); nothing you've set changes. Screens
+  that were taken out (the 3D printer, the simulated red zone) are removed.
 - Changes made to the code on the Pi itself are replaced by GitHub's version, so
   make them on your computer and push them.
 - If a new version needs another Python package, adding it to `requirements.txt`
@@ -490,15 +641,18 @@ HARDWARE.md                 what to buy
 deploy/                     the Pi's services: install.sh, update.sh, nightly update timer
 assets/icons/               icons that ship with the code (PNG)
 assets/my-icons/            your own icons and logos (private: git ignores it)
+assets/my-gifs/             your own GIFs for the pixel-art screen (private)
+state/                      the virtual pet's state (private)
 assets/custom-logos/        your own team logos (nfl/ for review, college/ in use)
 assets/maps/                NASA day and night world images
 assets/fonts/               BDF bitmap fonts
 ledmatrix/
   canvas.py                 RGB pixel buffer, text drawing, blitting
   fonts.py                  BDF font loader, the fonts and line positions screens use
+  daily_lists.py            quotes, words and phrases for the Daily learning screen
   icons.py                  small pixel-art weather + built-in route icons
   weather_icons.py          large color weather icons (sun, moon, clouds, rain...)
-  drawn_logos.py            pixel-art logos: Spotify, Steam, Bible, calendar, printer
+  drawn_logos.py            pixel-art logos: Spotify, Steam, Bible, calendar
   colors.py                 color helpers (brighten dark team colors for LEDs)
   logos.py                  download/shrink logos, headshots, photos, custom icons
   config.py                 loads config.toml (made from config.example.toml the first time)
@@ -516,23 +670,28 @@ ledmatrix/
     server.py               the settings web page's server (home network only)
     fields.py               each screen's settings on the page, and how they're checked
     index.html              the page itself
+    play.html               the Play page: feed the pet, start a race
   sources/
     espn.py                 ESPN: scores, records, leaders, odds, injuries, news, playoff odds
     tomtom.py               TomTom: geocoding + live-traffic routes
-    yahoo.py                Yahoo Finance: stock quotes; company logo URLs
+    yahoo.py                Yahoo Finance: stock quotes, market movers; company logo URLs
     ical.py                 calendar events from iCal feeds (Google Calendar)
     spotify.py              Spotify now playing + one-time login
     steam.py                Steam specials, review scores, game icons
     bible.py                verse of the day (Bible App, BibleGateway backup)
     iconsearch.py           icons by name: emoji (Twemoji) and website icons
-    bambu.py                Bambu Lab printer status over local MQTT
+    crypto.py               CoinGecko: coin prices, logos, 7-day prices
+    daily.py                word of the day, on this day, trivia, flags
+    launches.py             Launch Library 2: upcoming rocket launches
+    radar.py                RainViewer radar tiles over a CARTO map
+    github.py               this project's recent changes on GitHub
     nws.py                  National Weather Service alerts
     geocode.py              "City, ST" or ZIP -> latitude/longitude
   displays/
     terminal.py             terminal simulator (ANSI true color)
     rgbmatrix_display.py    real HUB75 panel via rpi-rgb-led-matrix
   screens/
-    base.py                 Screen base class: subclass this for new content
+    base.py                 Screen and AnimatedScreen base classes: subclass these for new content
     registry.py             every screen name, by category, and its settings
     general/
       text.py               plain text
@@ -540,14 +699,20 @@ ledmatrix/
       bible.py              verse of the day
       status.py             device health
       wifi_setup.py         Wi-Fi setup steps, shown while the setup network runs
+      clocks.py             world clocks
+      daily.py              daily learning cards
+      launches.py           rocket launches with countdowns
+      updates.py            software updates from GitHub
     convenience/
       weather.py            current weather + 3-hour forecast (Open-Meteo)
       traffic.py            live drive time + traffic-colored route map (TomTom)
       calendar.py           this week's events, grouped by day
-      printer.py            3D printer progress
+      radar.py              animated weather radar
       alerts.py             severe weather banner
     finance/
       stocks.py             stock price + day change with company logos
+      movers.py             top gainers, losers, most active, biggest companies
+      crypto.py             coins with logos and 7-day charts
     entertainment/
       spotify.py            now playing
       steam.py              top games on sale
@@ -555,10 +720,22 @@ ledmatrix/
       team.py               any team: record, last/live score, performers, next game, odds
       news.py               a team's latest news (ESPN)
       league_assets.py      shared team colors, logos, headshots
+      scores.py             every game in a league (NFL, basketball, college football)
+      tennis.py             tennis matches with headshots and flags
       football/
+        scoreboard.py       Packers live scoreboard (8-bit, animated)
         redzone.py          every game with a team inside the 20 + mini field
         playoffs.py         conference playoff picture with playoff odds
         college.py          Top 25 scoreboard
+    fun/
+      sprites.py            pixel-art helpers and the Animation base class
+      pixelart.py           the pixel-art screen (plays the animations below)
+      generative.py         Game of Life, falling code, fireplace, lava lamp
+      scenes.py             aquarium, city skyline, train
+      arcade.py             robot runner, space battle, alien march, corner bounce
+      gifs.py               your own GIFs
+      race.py               horse / duck race
+      pet.py                the virtual pet
 ```
 
 ## Adding a screen

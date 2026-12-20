@@ -13,7 +13,6 @@ from ..colors import hex_color
 from .base import Screen
 from .convenience.alerts import WeatherAlertScreen
 from .convenience.calendar import CalendarScreen
-from .convenience.printer import PrinterScreen
 from .convenience.traffic import TrafficScreen
 from .convenience.weather import WeatherScreen
 from .entertainment.spotify import SpotifyScreen
@@ -24,6 +23,7 @@ from .general.status import StatusScreen
 from .general.text import TextScreen
 from .general.worldmap import WorldMapScreen
 from .sports.football.college import CollegeScoresScreen
+from .sports.scores import BASKETBALL_LEAGUES, LeagueScoresScreen
 from .sports.football.playoffs import PlayoffScreen
 from .sports.football.redzone import RedZoneScreen
 from .sports.team import LiveScoreScreen, TeamScreen
@@ -95,12 +95,6 @@ def _traffic(cfg: dict, arg: str) -> list[Screen]:
     return [TrafficScreen(r, key, t.get("refresh_minutes", 5)) for r in routes]
 
 
-def _printer(cfg: dict, arg: str) -> list[Screen]:
-    p = cfg.get("printer", {})
-    return [PrinterScreen(p.get("host", ""), p.get("serial", ""), p.get("access_code", ""),
-                          p.get("name", "A1"), p.get("show_finished_minutes", 30))]
-
-
 def _calendar(cfg: dict, arg: str) -> list[Screen]:
     c = cfg.get("calendar", {})
     return [CalendarScreen(c.get("calendars", []), c.get("days", 7), c.get("max_events", 20))]
@@ -135,6 +129,136 @@ def _team(sport: str, league: str, abbr: str, **options) -> list[Screen]:
     return [team, LiveScoreScreen(team)]
 
 
+
+def _clocks(cfg: dict, arg: str) -> list[Screen]:
+    from .general.clocks import ClocksScreen
+
+    c = cfg.get("clocks", {})
+    clocks = [x for x in c.get("clocks", []) if isinstance(x, dict)] or [
+        {"name": "Here", "zone": "local"}, {"name": "London", "zone": "Europe/London"},
+        {"name": "Tokyo", "zone": "Asia/Tokyo"}]
+    return [ClocksScreen(clocks, c.get("hour24", False))]
+
+
+def _daily(cfg: dict, arg: str) -> list[Screen]:
+    from .general.daily import DailyScreen
+
+    d = cfg.get("daily", {})
+    keys = {"word": "word", "quote": "quote", "flag": "flag", "history": "history",
+            "sports_history": "sports", "trivia": "trivia", "phrase": "language"}
+    topics = [topic for key, topic in keys.items() if d.get(key, True)]
+    return [DailyScreen(topics, d.get("language", "es"))]
+
+
+def _launches(cfg: dict, arg: str) -> list[Screen]:
+    from .general.launches import LaunchesScreen
+
+    l = cfg.get("launches", {})
+    return [LaunchesScreen(l.get("count", 4), l.get("providers", "SpaceX, NASA, Rocket Lab, Blue Origin, ULA"))]
+
+
+def _updates(cfg: dict, arg: str) -> list[Screen]:
+    from .general.updates import UpdatesScreen
+
+    u = cfg.get("updates", {})
+    return [UpdatesScreen(u.get("repo", "ChrisMaxel/led-matrix"), u.get("days", 3))]
+
+
+def _radar(cfg: dict, arg: str) -> list[Screen]:
+    from .convenience.radar import RadarScreen
+
+    r = cfg.get("radar", {})
+    city = (cfg.get("weather", {}).get("cities") or [{}])[0]
+    lat, lon = r.get("latitude", city.get("latitude")), r.get("longitude", city.get("longitude"))
+    if lat is None or lon is None:
+        raise ValueError("the radar needs a location: add a weather city on the web page")
+    return [RadarScreen(lat, lon, r.get("place") or city.get("name", ""), r.get("area", "region"),
+                        r.get("frames", 8))]
+
+
+def _movers(kind: str):
+    def make(cfg: dict, arg: str) -> list[Screen]:
+        from .finance.movers import MoversScreen
+
+        m = cfg.get("movers", {})
+        return [MoversScreen(kind, m.get("count", 16), m.get("refresh_minutes", 15))]
+    return make
+
+
+def _crypto(cfg: dict, arg: str) -> list[Screen]:
+    from .finance.crypto import CryptoScreen
+
+    c = cfg.get("crypto", {})
+    if arg:                                   # "finance/crypto:btc+doge" = just these
+        coins = arg.upper().split("+")
+    else:
+        coins = (c.get("coins") or []) if c.get("mode", "top") == "pick" else []
+    return [CryptoScreen(c.get("top", 3), coins, c.get("chart", True), c.get("refresh_minutes", 5))]
+
+
+def _pixelart(cfg: dict, arg: str) -> list[Screen]:
+    from .fun.pixelart import ANIMATION_KEYS, PixelArtScreen
+
+    screen = PixelArtScreen.from_config(cfg)
+    if arg:                                   # "fun/pixelart:fire" = just that one
+        if arg not in ANIMATION_KEYS:
+            raise ValueError(f"no animation {arg!r} (pick from {', '.join(ANIMATION_KEYS)})")
+        screen.chosen = [arg]
+        if arg == "gifs":
+            screen.refresh_interval = 6 * 3600.0
+    return [screen]
+
+
+def _race(cfg: dict, arg: str) -> list[Screen]:
+    from .fun.race import RaceScreen
+
+    r = cfg.get("race", {})
+    return [RaceScreen(arg or r.get("animal", "horses"), r.get("pick_seconds", 10))]
+
+
+def _pet(cfg: dict, arg: str) -> list[Screen]:
+    from .fun.pet import PetScreen
+
+    return [PetScreen(cfg.get("pet", {}))]
+
+
+def _packers_live(cfg: dict, arg: str) -> list[Screen]:
+    from .sports.football.scoreboard import LiveScoreboardScreen
+
+    s = cfg.get("scoreboard", {})
+    return [LiveScoreboardScreen("GB", "PACKERS", s.get("only_live", False))]
+
+
+def _nfl_scores(cfg: dict, arg: str) -> list[Screen]:
+    n = cfg.get("nfl_scores", {})
+    return [LeagueScoresScreen("football", "nfl", ("NFL", "SCORES"), n.get("max_games", 16),
+                               live_only=n.get("live_only", False))]
+
+
+def _basketball(cfg: dict, arg: str) -> list[Screen]:
+    """One screen per league that's turned on; "sports/basketball:nba" = just the NBA."""
+    b = cfg.get("basketball", {})
+    defaults = {"nba": True, "wnba": True, "college_men": True, "college_women": False}
+    picked = [arg] if arg else [k for k in BASKETBALL_LEAGUES if b.get(k, defaults[k])]
+    if arg and arg not in BASKETBALL_LEAGUES:
+        raise ValueError(f"no basketball league {arg!r} (pick from {', '.join(BASKETBALL_LEAGUES)})")
+    out: list[Screen] = []
+    for key in picked:
+        league, label = BASKETBALL_LEAGUES[key]
+        out.append(LeagueScoresScreen("basketball", league, label, b.get("max_games", 12),
+                                      ranked_only=key.startswith("college") and b.get("ranked_only", True),
+                                      live_only=b.get("live_only", False)))
+    return out
+
+
+def _tennis(cfg: dict, arg: str) -> list[Screen]:
+    from .sports.tennis import TennisScreen
+
+    t = cfg.get("tennis", {})
+    return [TennisScreen(t.get("grand_slams_only", True), t.get("doubles", False), t.get("max_matches", 12),
+                         t.get("headshots", True))]
+
+
 # -- catalog -------------------------------------------------------------------
 
 CATALOG: dict[str, dict[str, Factory]] = {
@@ -142,14 +266,18 @@ CATALOG: dict[str, dict[str, Factory]] = {
         "text": _text,
         "worldmap": _worldmap,
         "bible": _bible,
+        "clocks": _clocks,
+        "daily": _daily,
+        "launches": _launches,
+        "updates": _updates,
         "status": lambda cfg, arg: [StatusScreen()],
     },
     "convenience": {
         "weather": _weather,
+        "radar": _radar,
+        "alerts": _alerts,
         "traffic": _traffic,
         "calendar": _calendar,
-        "printer": _printer,
-        "alerts": _alerts,
     },
     "entertainment": {
         "spotify": _spotify,
@@ -157,16 +285,31 @@ CATALOG: dict[str, dict[str, Factory]] = {
     },
     "finance": {
         "stocks": _stocks,
+        "gainers": _movers("gainers"),
+        "losers": _movers("losers"),
+        "most-active": _movers("active"),
+        "market-cap": _movers("market-cap"),
+        "crypto": _crypto,
+    },
+    "fun": {
+        "pixelart": _pixelart,
+        "race": _race,
+        "pet": _pet,
+    },
+    "sports": {
+        "basketball": _basketball,
+        "tennis": _tennis,
     },
     "sports/football": {
         "packers": lambda cfg, arg: _team("football", "nfl", "gb"),
+        "packers-live": _packers_live,
         "packers-news": lambda cfg, arg: [TeamNewsScreen(
             "football", "nfl", "gb", "Packers",
             max_age_hours=cfg.get("news", {}).get("max_age_hours", 24))],
+        "nfl-scores": _nfl_scores,
         "playoffs": lambda cfg, arg: [PlayoffScreen("NFC", highlight="GB")],
         "playoffs-afc": lambda cfg, arg: [PlayoffScreen("AFC")],
-        "redzone": lambda cfg, arg: [RedZoneScreen(simulate=False)],
-        "redzone-sim": lambda cfg, arg: [RedZoneScreen(demo=True)],
+        "redzone": lambda cfg, arg: [RedZoneScreen()],
         "college": lambda cfg, arg: [CollegeScoresScreen(
             cfg.get("college", {}).get("max_games", 12),
             cfg.get("college", {}).get("ranked_only", True))],
@@ -177,17 +320,23 @@ CATALOG: dict[str, dict[str, Factory]] = {
     },
 }
 
+# Screens that were taken out: their [[screens]] entries are skipped quietly (and removed
+# from config.toml by ledmatrix.config_update).
+RETIRED = {"printer", "redzone-sim"}
+
 
 def build(name: str, cfg: dict) -> list[Screen]:
     """'convenience/traffic:work' -> [TrafficScreen], with config.toml [speeds] applied."""
     full, _, arg = name.strip().lower().partition(":")
     category, _, short = full.rpartition("/")
+    if short in RETIRED:
+        return []
     for cat, screens in CATALOG.items():
         if short in screens and category in ("", cat):
             made = screens[short](cfg, arg)
             speeds = {k.lower().rpartition("/")[2]: float(v) for k, v in cfg.get("speeds", {}).items()}
             for s in made:
-                route = getattr(s, "name", "").lower() if short in ("traffic", "weather") else ""
+                route = str(getattr(s, "name", "")).lower() if short in ("traffic", "weather") else ""
                 s.speed = speeds.get(f"{short}:{route}") if route else None
                 s.speed = s.speed or speeds.get(short)
             return made

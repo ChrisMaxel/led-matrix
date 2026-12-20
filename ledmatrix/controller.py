@@ -24,8 +24,11 @@ from .screens.general.wifi_setup import WifiSetupScreen
 PANEL_WIDTH, PANEL_HEIGHT = 64, 32
 
 BOOT_MIN_DIM = 0.3        # the start-up screen and Wi-Fi setup steps never show fully dark
-BOOT_WIFI_WAIT = 100.0    # most seconds the start-up screen waits for Wi-Fi
-BOOT_DATA_WAIT = 20.0     # ... and then for the screens' first data
+BOOT_WIFI_WAIT = 30.0     # most seconds the start-up screen waits for Wi-Fi (the setup
+                          # network still starts later if it never connects)
+BOOT_DATA_WAIT = 8.0      # ... and then for the screens' first data (the rest fill in as they load)
+BOOT_FIRST_READY = 2.0    # once the first screen in line has its data, this many more seconds at most
+PROCESS_START = time.monotonic()
 
 
 def _mtime() -> float:
@@ -33,6 +36,15 @@ def _mtime() -> float:
         return config.CONFIG_PATH.stat().st_mtime
     except OSError:
         return 0.0
+
+
+def _uptime() -> float | None:
+    """Seconds since the computer booted (Linux), for the start-up log."""
+    try:
+        with open("/proc/uptime") as f:
+            return float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 def make_display(kind: str, d: dict, cfg: dict):
@@ -64,7 +76,8 @@ def _title(screen: Screen) -> str:
 
 class Controller:
     def __init__(self, screens_override: list[str] | None = None, display_override: str | None = None,
-                 web: bool = True):
+                 web: bool = True, boot_screen: bool | None = None):
+        """boot_screen: False skips the start-up screen (None = as config.toml says)."""
         self.cfg = config.load()
         self._mtime = _mtime()
         self.boot_started = time.monotonic()
@@ -74,27 +87,49 @@ class Controller:
         d = settings.display_settings(self.cfg)
         self.started_with = settings.restart_values(self.cfg)
         self.display = make_display(display_override or d["display"], d, self.cfg)
+        self.on_leds = type(self.display).__name__ != "TerminalDisplay"
         self.build_errors: list[str] = []
         self.config_error = ""
         self.restart_requested = False
         self.web_url = ""
         self.web_port = int(settings.web_settings(self.cfg)["port"])
         self.web_error = ""
-        if web and settings.web_settings(self.cfg)["enabled"]:
-            self._start_web()
-        self.app = App(self.display, self.build_screens(), d["fps"], d["speed"], d["gap"])
-        # On a Raspberry Pi: watch the Wi-Fi and run the setup network when it can't connect.
+        self.want_web = web and settings.web_settings(self.cfg)["enabled"]
         self.wifi_mode: str | None = None
+        self.wifi_watching = False
+        self.ready = False                    # the screens are built (start-up finishes in run())
+        self._first_ready_at: float | None = None
+        # The start-up screen goes up first, before anything slow: the screens are built,
+        # the web page started and the Wi-Fi checked behind it (see _start_up).
+        self.app = App(self.display, [], d["fps"], d["speed"], d["gap"])
+        self.splash: BootSplash | None = None
+        if d["boot_screen"] if boot_screen is None else boot_screen:
+            self.splash = BootSplash(self.display.width, self.display.height)
+            self.app.overlay = self.splash
+        self.apply_brightness()
+
+    def _start_up(self) -> None:
+        """The slow part of starting, while the start-up screen plays."""
+        self._log(f"start-up screen up {time.monotonic() - PROCESS_START:.1f}s after the app started"
+                  + (f", {uptime:.0f}s after the Pi booted" if (uptime := _uptime()) else ""))
+        if self.want_web:
+            self._start_web()
+        # On a Raspberry Pi: watch the Wi-Fi and run the setup network when it can't connect.
         self.wifi_watching = wifi.supported() and bool(settings.wifi_settings(self.cfg)["setup_network"])
         if self.wifi_watching:
             wifi.start_watcher()
         else:
-            self.online_at = self.boot_started
-        self.splash: BootSplash | None = None
-        if d["boot_screen"]:
-            self.splash = BootSplash(self.display.width, self.display.height)
-            self.app.overlay = self.splash
-        self.apply_brightness()
+            self.online_at = time.monotonic()
+        d = settings.display_settings(self.cfg)
+        self.app.set_screens(self.build_screens(), d["speed"], d["gap"])
+        self.ready = True
+        self.app.wake.set()
+
+    def _log(self, message: str) -> None:
+        """A start-up timing line for the Pi's log (journalctl -u ledmatrix). The simulator
+        draws in the terminal, so there it stays quiet."""
+        if self.on_leds:
+            print(f"[ledmatrix] {message}", flush=True)
 
     # -- screens -----------------------------------------------------------
 
@@ -124,10 +159,38 @@ class Controller:
                 if isinstance(s, StatusScreen):
                     s.web_url = self.web_url
             screens += made
+        if not self.screens_override:
+            screens += self._fun_extras(screens)
         if not screens:
             hint = f"OPEN {self.web_url} TO PICK SCREENS" if self.web_url else "TURN ON A SCREEN IN CONFIG.TOML"
             screens = [TextScreen(f"NO SCREENS ON - {hint}", (150, 150, 150))]
         return screens
+
+    def _fun_extras(self, screens: list[Screen]) -> list[Screen]:
+        """The pixel-art break between screens, and pixel art for the fun-only times when
+        no fun screen is on (Pixel art settings)."""
+        from .screens.fun.pixelart import PixelArtScreen
+
+        p = self.cfg.get("pixelart", {})
+        extras: list[Screen] = []
+        try:
+            if p.get("between_screens"):
+                extras.append(PixelArtScreen.from_config(self.cfg, between=True))
+            if settings.fun_times(self.cfg) and not any(s.fun for s in screens):
+                extras.append(PixelArtScreen.from_config(self.cfg, fun_times_only=True))
+        except Exception as exc:
+            self.build_errors.append(f"fun/pixelart: {exc}")
+        for s in extras:
+            s.entry = "fun/pixelart"
+        return extras
+
+    def show_screen(self, kind: type) -> bool:
+        """Bring the first screen of this type onto the panel now. False if none is on."""
+        screen = next((s for s in self.app.screens if isinstance(s, kind)), None)
+        if screen is None:
+            return False
+        self.app.ticker.jump_to(screen)
+        return True
 
     # -- live changes ------------------------------------------------------
 
@@ -145,7 +208,7 @@ class Controller:
             self.config_error = str(exc)
             return
         self.pin = str(settings.web_settings(self.cfg)["pin"] or "")
-        if self.wifi_mode == "setup":         # the setup instructions stay until Wi-Fi works
+        if self.wifi_mode == "setup" or not self.ready:   # setup steps stay until Wi-Fi works
             return
         if settings.screens_key(self.cfg) == settings.screens_key(old):
             return                            # only brightness, dimming, web or Wi-Fi settings changed
@@ -160,6 +223,7 @@ class Controller:
         self.check_wifi()
         self.update_boot()
         self.apply_brightness()
+        self.app.ticker.fun_only = settings.fun_time_now(self.cfg)
 
     def apply_brightness(self) -> None:
         """The brightness setting, lowered (or off) during a dim time."""
@@ -183,21 +247,35 @@ class Controller:
             return
         now = time.monotonic()
         waited = now - self.boot_started
+        if not self.ready:
+            sp.set_progress(0.05, "STARTING...")
+            return
         if self.wifi_watching and self.wifi_mode not in ("connected", "wired"):
             if self.wifi_mode == "setup":
                 sp.abort()                    # the Wi-Fi setup steps take over the panel
             elif waited >= BOOT_WIFI_WAIT:
+                self._log(f"no Wi-Fi after {waited:.0f}s: starting the ticker anyway")
                 sp.finish()
             else:
-                text = "CONNECTING TO WI-FI..." if waited < 20 else "STILL LOOKING FOR WI-FI..."
-                sp.set_progress(0.4 * min(1.0, waited / 60), text)
+                text = "CONNECTING TO WI-FI..." if waited < 12 else "STILL LOOKING FOR WI-FI..."
+                sp.set_progress(0.05 + 0.35 * min(1.0, waited / BOOT_WIFI_WAIT), text)
             return
         if self.online_at is None:
             self.online_at = now
-        base = 0.4 if self.wifi_watching else 0.0
+            self._log(f"online {now - PROCESS_START:.1f}s after the app started")
+        base = 0.4 if self.wifi_watching else 0.05
         data = [s for s in self.app.screens if s.refresh_interval > 0 and s.active()]
         waiting = [s for s in data if s.last_update is None and (s.last_try or 0) < self.online_at]
-        if not waiting or now - self.online_at >= BOOT_DATA_WAIT:
+        # Start scrolling once the first screen in line has its data (plus a moment for the
+        # next few), or when everything's in, or after BOOT_DATA_WAIT: the rest fill in
+        # while the first ones go by.
+        first_ready = bool(data) and data[0] not in waiting
+        if first_ready and self._first_ready_at is None:
+            self._first_ready_at = now
+        loaded_enough = first_ready and now - self._first_ready_at >= BOOT_FIRST_READY
+        if not waiting or loaded_enough or now - self.online_at >= BOOT_DATA_WAIT:
+            self._log(f"scrolling {now - PROCESS_START:.1f}s after the app started "
+                      f"({len(data) - len(waiting)} of {len(data)} screens loaded)")
             if self.web_url and not self.web_url.startswith("http://127."):
                 sp.set_progress(1.0, f"SETTINGS  {self.web_url.upper()}", highlight=True)
                 sp.finish(hold=3.0)
@@ -271,6 +349,9 @@ class Controller:
     # -- run ---------------------------------------------------------------
 
     def run(self, seconds: float | None = None) -> None:
+        import threading
+
+        threading.Thread(target=self._start_up, daemon=True, name="start-up").start()
         self.app.run(seconds, self.on_second)
         if self.restart_requested:
             time.sleep(0.5)                   # let the web page get its answer first

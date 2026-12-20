@@ -61,7 +61,7 @@ def load_bdf(path: Path, keep: str | None = None) -> BitmapFont:
     (an "I" is narrower than a "W") with one blank column between letters.
     keep: only load these characters (default: printable ASCII plus a few symbols).
     """
-    wanted = set(keep or (CHARSET))
+    wanted = set(keep or LOAD_CHARS)
     lines = path.read_text(encoding="latin-1").splitlines()
     props: dict[str, int] = {}
     raw: dict[str, tuple[int, int, int, int, int, list[int]]] = {}
@@ -125,8 +125,11 @@ def load_bdf(path: Path, keep: str | None = None) -> BitmapFont:
     return BitmapFont(glyphs, height, cap_top=cap_top, cap_height=cap_bottom - cap_top + 1)
 
 
-# Printable ASCII plus the symbols the screens use.
+# Printable ASCII plus the symbols the screens use, and accented letters (é, ñ, ü, ¿...)
+# for the language phrases. plain() still turns accents into plain letters elsewhere.
+ACCENTED = "¡¿" + "".join(chr(c) for c in range(0xC0, 0x100) if chr(c) not in "×÷")
 CHARSET = "".join(chr(c) for c in range(0x20, 0x7F)) + "°→▲▼•·€£"
+LOAD_CHARS = CHARSET + ACCENTED
 
 
 # Classic 5x7 font covering printable ASCII (0x20 ' ' through 0x7E '~').

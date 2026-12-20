@@ -128,6 +128,25 @@ def dim_factor(cfg: dict, now: datetime | None = None) -> float:
     return min(1.0, max(0.0, level / max(1, day_brightness(cfg))))
 
 
+# -- fun-only times (Pixel art settings) ----------------------------------------------
+
+def fun_times(cfg: dict) -> list[dict]:
+    """When only the fun screens show (pixel art, the pet, the race): [{days, start, end}]
+    from [pixelart] fun_times."""
+    return [dict(w) for w in cfg.get("pixelart", {}).get("fun_times") or [] if isinstance(w, dict)]
+
+
+def fun_time_now(cfg: dict, now: datetime | None = None) -> bool:
+    now = now or datetime.now()
+    for w in fun_times(cfg):
+        try:
+            if _window(w).active(now):
+                return True
+        except (ValueError, TypeError):
+            continue
+    return False
+
+
 # -- saving -----------------------------------------------------------------------
 
 def _write(text: str) -> None:

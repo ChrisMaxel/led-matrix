@@ -71,6 +71,10 @@ name = "convenience/alerts"
 enabled = true
 
 [[screens]]
+name = "convenience/radar"
+enabled = true
+
+[[screens]]
 name = "convenience/traffic:work"
 enabled = false
 days = "weekdays"
@@ -82,12 +86,32 @@ name = "convenience/calendar"
 enabled = false
 
 [[screens]]
-name = "convenience/printer"
+name = "finance/stocks"
 enabled = false
 
 [[screens]]
-name = "finance/stocks"
+name = "finance/gainers"
 enabled = false
+speed = 40
+
+[[screens]]
+name = "finance/losers"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "finance/most-active"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "finance/market-cap"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "finance/crypto"
+enabled = true
 
 [[screens]]
 name = "entertainment/spotify"
@@ -95,6 +119,10 @@ enabled = false
 
 [[screens]]
 name = "entertainment/steam"
+enabled = true
+
+[[screens]]
+name = "sports/football/packers-live"
 enabled = true
 
 [[screens]]
@@ -117,11 +145,12 @@ enabled = false
 speed = 40
 
 [[screens]]
-name = "sports/football/redzone"
+name = "sports/football/nfl-scores"
 enabled = false
+speed = 40
 
 [[screens]]
-name = "sports/football/redzone-sim"
+name = "sports/football/redzone"
 enabled = false
 
 [[screens]]
@@ -132,6 +161,16 @@ speed = 40
 [[screens]]
 name = "sports/baseball/brewers"
 enabled = false
+
+[[screens]]
+name = "sports/basketball"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "sports/tennis"
+enabled = true
+speed = 40
 
 [[screens]]
 name = "general/text"
@@ -145,6 +184,35 @@ enabled = true
 name = "general/bible"
 enabled = false
 speed = 40
+
+[[screens]]
+name = "general/clocks"
+enabled = false
+
+[[screens]]
+name = "general/daily"
+enabled = true
+speed = 40
+
+[[screens]]
+name = "general/launches"
+enabled = true
+
+[[screens]]
+name = "general/updates"
+enabled = true
+
+[[screens]]
+name = "fun/pixelart"
+enabled = true
+
+[[screens]]
+name = "fun/race"
+enabled = false
+
+[[screens]]
+name = "fun/pet"
+enabled = false
 
 [[screens]]
 name = "general/status"
@@ -254,19 +322,128 @@ version = "NIV"         # translation for the backup source (BibleGateway)
 # icon = "book"         # an icon instead of the built-in logo (a PNG name or an emoji word)
 
 # ---------------------------------------------------------------------------
-# CONVENIENCE: 3D PRINTER (Bambu Lab; shows while printing, hidden when idle)
-# Needs: pip install paho-mqtt
-# On the printer: Settings > LAN Only Mode ON, then Developer Mode ON. Note this
-# turns off Bambu Handy and cloud printing; Bambu Studio still works over LAN.
-# The access code and IP are on the same screen; the serial number is under
-# Settings > Device (or on the sticker on the back).
+# FUN: PIXEL ART (animations; the ticker stops on each one while it plays)
+# Tick the ones you like (true = in the rotation). Your own GIFs: put .gif files in
+# assets/my-gifs/ (never uploaded) or list links in gif_links, and set gifs = true.
 # ---------------------------------------------------------------------------
-[printer]
-name = "A1"
-host = ""               # printer IP address, e.g. "192.168.1.50"
-serial = ""
-access_code = ""
-show_finished_minutes = 30
+[pixelart]
+aquarium = true
+fire = true
+life = true
+code = true
+lava = true
+city = true
+train = true
+runner = true
+space = true
+aliens = true
+bounce = true
+gifs = false
+seconds = 20                # each animation plays this long
+per_turn = 1                # how many play in a row each time it comes around
+order = "shuffle"           # "shuffle" or "in order"
+train_text = ""             # a banner car on the train, e.g. "HAPPY BIRTHDAY"
+between_screens = false     # true = a short animation between every other screen
+between_seconds = 8
+tile_gifs = true
+gif_links = []
+# Fun-only times: only the pixel art, the pet and the race show, e.g.
+# fun_times = [{days = "weekends", start = "08:00", end = "11:00"}]
+fun_times = []
+
+# FUN: HORSE (OR DUCK) RACE. Start one now from the web page's Play page (/play).
+[race]
+animal = "horses"           # "horses", "ducks" or "both" (take turns)
+pick_seconds = 10           # time to pick a racer before the start
+
+# FUN: VIRTUAL PET. Feed it and play with it on the Play page (/play).
+[pet]
+name = "Pixel"
+kind = "dog"                # "dog" or "cat"
+bedtime = "21:30"
+wake_up = "07:00"
+
+# ---------------------------------------------------------------------------
+# SPORTS: PACKERS LIVE SCOREBOARD, ALL NFL SCORES, BASKETBALL, TENNIS
+# ---------------------------------------------------------------------------
+[scoreboard]
+only_live = false           # true = only during games (otherwise: countdown to the next)
+
+[nfl_scores]
+max_games = 16
+live_only = false
+
+[basketball]
+nba = true
+wnba = true
+college_men = true
+college_women = false
+ranked_only = true          # college: only games with a Top 25 team
+live_only = false
+max_games = 12
+
+[tennis]
+grand_slams_only = true     # false = every ATP and WTA event ESPN covers
+headshots = true
+doubles = false
+max_matches = 12
+
+# ---------------------------------------------------------------------------
+# FINANCE: MARKET MOVERS (gainers, losers, most active, biggest) AND CRYPTO
+# ---------------------------------------------------------------------------
+[movers]
+count = 16
+refresh_minutes = 15
+
+[crypto]
+mode = "top"                # "top" = the biggest coins, "pick" = the coins listed below
+top = 3
+coins = ["BTC", "ETH", "DOGE"]
+chart = true                # a little 7-day chart
+refresh_minutes = 5
+
+# ---------------------------------------------------------------------------
+# GENERAL: WORLD CLOCKS, DAILY LEARNING, SPACE LAUNCHES, SOFTWARE UPDATES
+# ---------------------------------------------------------------------------
+[clocks]
+hour24 = false
+
+[[clocks.clocks]]
+name = "Here"
+zone = "local"
+
+[[clocks.clocks]]
+name = "London"
+zone = "Europe/London"
+
+[[clocks.clocks]]
+name = "Tokyo"
+zone = "Asia/Tokyo"
+
+[daily]
+word = true
+quote = true
+flag = true
+history = true
+sports_history = true
+trivia = true
+phrase = true
+language = "es"             # es, fr, de, it or pt
+
+[launches]
+count = 4
+providers = "SpaceX, NASA, Rocket Lab, Blue Origin, ULA"   # "" = every launch
+
+[updates]
+repo = "ChrisMaxel/led-matrix"
+days = 3                    # hidden when nothing changed in this many days
+
+# ---------------------------------------------------------------------------
+# CONVENIENCE: WEATHER RADAR (around the first weather city)
+# ---------------------------------------------------------------------------
+[radar]
+area = "region"             # "close", "region" or "wide"
+frames = 8                  # radar pictures in the loop, 10 minutes apart
 
 # ---------------------------------------------------------------------------
 # HARDWARE (only used when display = "rgbmatrix" under [display])
@@ -282,7 +459,7 @@ gpio_slowdown = 2                   # raise if pixels sparkle or look garbled (P
 # Live drive times come from TomTom (free: 2,500 requests/day, no credit card).
 #   1. Sign up at https://developer.tomtom.com and create an API key.
 #   2. Paste it below or on the web page (or set the TOMTOM_API_KEY environment variable).
-# Until a key is set, each route shows a simulation marked "SIM".
+# Until a key is set, each route just says it needs one.
 #
 # Easiest on the web page. By hand: copy one [[traffic.routes]] block, paste it at
 # the bottom, and change the values. Each route becomes its own screen.

@@ -11,6 +11,8 @@ import re
 
 from ..icons import MONO_ICONS
 from ..logos import ASSET_DIR, MY_ICON_DIR
+from ..schedule import days_value, parse_days, parse_time
+from ..screens.general.clocks import ZONES
 
 
 class Invalid(ValueError):
@@ -20,9 +22,11 @@ class Invalid(ValueError):
 def f(key: str, label: str, kind: str = "text", default=None, **extra) -> dict:
     """kind: text, secret (hidden while typing), int, bool, select, color, tickers,
     location (latitude + longitude, found by city or ZIP), list (one form per item),
-    map (rows of key = value, e.g. a ticker and the name to show for it)."""
+    map (rows of key = value, e.g. a ticker and the name to show for it), lines (a list
+    of short texts, one per line), times (days and times, like a screen's schedule)."""
     if default is None:
-        default = {"bool": False, "int": 0, "list": [], "tickers": [], "map": {}}.get(kind, "")
+        default = {"bool": False, "int": 0, "list": [], "tickers": [], "map": {}, "lines": [],
+                   "times": []}.get(kind, "")
     return {"key": key, "label": label, "kind": kind, "default": default, **extra}
 
 
@@ -64,7 +68,7 @@ SECTIONS: dict[str, list[dict]] = {
         ], add="Add city", noun="city"),
     ],
     "traffic": [
-        f("api_key", "TomTom API key (blank = simulated drive times)", "secret", max=200, shared=True),
+        f("api_key", "TomTom API key (needed for drive times; free at developer.tomtom.com)", "secret", max=200, shared=True),
         f("refresh_minutes", "Check traffic every (minutes)", "int", 5, min=1, max=60, shared=True),
         f("routes", "Routes", "list", item=[
             f("name", "Short name", required=True, unique=True, max=30),
@@ -83,13 +87,6 @@ SECTIONS: dict[str, list[dict]] = {
             f("url", "Secret address in iCal format", "secret", required=True, max=2000),
             f("color", "Color", "color", "ffffff"),
         ], add="Add calendar", noun="calendar"),
-    ],
-    "printer": [
-        f("name", "Name on the panel", default="A1", max=20),
-        f("host", "Printer IP address", max=100),
-        f("serial", "Serial number", max=40),
-        f("access_code", "Access code", "secret", max=40),
-        f("show_finished_minutes", "Keep showing a finished print for (minutes)", "int", 30, min=0, max=1440),
     ],
     "spotify": [
         f("client_id", "Client ID", max=100),
@@ -115,6 +112,115 @@ SECTIONS: dict[str, list[dict]] = {
     "college": [
         f("max_games", "Most games", "int", 12, min=1, max=40),
         f("ranked_only", "Only games with a Top 25 team", "bool", True),
+    ],
+    # -- fun ----------------------------------------------------------------------------
+    "pixelart": [
+        f("aquarium", "Aquarium", "bool", True),
+        f("fire", "Fireplace", "bool", True),
+        f("life", "Game of Life", "bool", True),
+        f("code", "Falling code", "bool", True),
+        f("lava", "Lava lamp", "bool", True),
+        f("city", "City skyline", "bool", True),
+        f("train", "Train", "bool", True),
+        f("runner", "Robot runner (arcade)", "bool", True),
+        f("space", "Space battle", "bool", True),
+        f("aliens", "Alien march (arcade)", "bool", True),
+        f("bounce", "Corner bounce", "bool", True),
+        f("gifs", "Your GIFs (below)", "bool", False),
+        f("seconds", "Seconds for each animation", "int", 20, min=5, max=300),
+        f("per_turn", "Animations each time it comes around", "int", 1, min=1, max=12),
+        f("order", "Order", "select", "shuffle", options=["shuffle", "in order"],
+          labels={"shuffle": "Shuffled", "in order": "In the order above"}),
+        f("train_text", "A banner car on the train (blank = none)", max=30),
+        f("between_screens", "Play a short animation between every screen", "bool", False),
+        f("between_seconds", "Seconds for the in-between animation", "int", 8, min=3, max=60),
+        f("tile_gifs", "Repeat small GIFs across the panel", "bool", True),
+        f("gif_links", "GIF links (one per line)", "lines", max=500, wide=True,
+          help="Links to .gif files, or file names you put in assets/my-gifs/ (every GIF there plays anyway)."),
+        f("fun_times", "Fun-only times: only the pixel art, the pet and the race show", "times",
+          help="For example weekend mornings. Leave empty to show everything all the time."),
+    ],
+    "race": [
+        f("animal", "Racers", "select", "horses", options=["horses", "ducks", "both"],
+          labels={"horses": "Horses", "ducks": "Rubber ducks", "both": "Take turns"}),
+        f("pick_seconds", "Seconds to pick a racer before the start", "int", 10, min=3, max=60),
+    ],
+    "pet": [
+        f("name", "Name", default="Pixel", max=10),
+        f("kind", "Pet", "select", "dog", options=["dog", "cat"], labels={"dog": "Dog", "cat": "Cat"}),
+        f("bedtime", "Bedtime (24-hour clock)", default="21:30", max=5),
+        f("wake_up", "Wakes up at", default="07:00", max=5),
+    ],
+    # -- sports ---------------------------------------------------------------------------
+    "scoreboard": [
+        f("only_live", "Only during Packers games (otherwise it counts down to the next one)", "bool", False),
+    ],
+    "nfl_scores": [
+        f("max_games", "Most games", "int", 16, min=1, max=20),
+        f("live_only", "Only games being played right now", "bool", False),
+    ],
+    "basketball": [
+        f("nba", "NBA", "bool", True),
+        f("wnba", "WNBA", "bool", True),
+        f("college_men", "Men's college", "bool", True),
+        f("college_women", "Women's college", "bool", False),
+        f("ranked_only", "College: only games with a Top 25 team", "bool", True),
+        f("live_only", "Only games being played right now", "bool", False),
+        f("max_games", "Most games per league", "int", 12, min=1, max=40),
+    ],
+    "tennis": [
+        f("grand_slams_only", "Only the Grand Slams (off = every ATP and WTA event)", "bool", True),
+        f("headshots", "Show the players' photos", "bool", True),
+        f("doubles", "Include doubles", "bool", False),
+        f("max_matches", "Most matches", "int", 12, min=1, max=40),
+    ],
+    # -- finance --------------------------------------------------------------------------
+    "movers": [
+        f("count", "Stocks to show", "int", 16, min=3, max=30),
+        f("refresh_minutes", "Check every (minutes)", "int", 15, min=5, max=240),
+    ],
+    "crypto": [
+        f("mode", "Which coins", "select", "top", options=["top", "pick"],
+          labels={"top": "The biggest (by market value)", "pick": "The ones I list below"}),
+        f("top", "How many of the biggest", "int", 3, min=1, max=20),
+        f("coins", "My coins", "tickers", help="Symbols, e.g. BTC, ETH, DOGE, SOL."),
+        f("chart", "Show the last 7 days as a little chart", "bool", True),
+        f("refresh_minutes", "Check every (minutes)", "int", 5, min=2, max=120),
+    ],
+    # -- general --------------------------------------------------------------------------
+    "clocks": [
+        f("hour24", "24-hour clock", "bool", False),
+        f("clocks", "Clocks", "list", item=[
+            f("name", "Name on the panel", required=True, max=14),
+            f("zone", "Time zone", "select", "local", options=[z for z, _ in ZONES], labels=dict(ZONES)),
+        ], add="Add a clock", noun="clock"),
+    ],
+    "daily": [
+        f("word", "Word of the day", "bool", True),
+        f("quote", "Quote of the day", "bool", True),
+        f("flag", "Flag of the day", "bool", True),
+        f("history", "On this day in history", "bool", True),
+        f("sports_history", "Today in sports history", "bool", True),
+        f("trivia", "Trivia (the answer comes last)", "bool", True),
+        f("phrase", "A phrase in another language", "bool", True),
+        f("language", "Language for the phrase", "select", "es", options=["es", "fr", "de", "it", "pt"],
+          labels={"es": "Spanish", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese"}),
+    ],
+    "launches": [
+        f("count", "Launches to show", "int", 4, min=1, max=10),
+        f("providers", "Only these (blank = every launch)", default="SpaceX, NASA, Rocket Lab, Blue Origin, ULA",
+          max=200, help="Rocket companies or agencies, separated by commas. NASA also matches NASA missions "
+                        "on other companies' rockets."),
+    ],
+    "updates": [
+        f("repo", "GitHub project", default="ChrisMaxel/led-matrix", max=100),
+        f("days", "Show changes from the last (days)", "int", 3, min=1, max=60),
+    ],
+    "radar": [
+        f("area", "How far around", "select", "region", options=["close", "region", "wide"],
+          labels={"close": "Close (about 200 miles across)", "region": "Region (about 400 miles)",
+                  "wide": "Wide (about 800 miles)"}),
+        f("frames", "Radar pictures in the loop (10 minutes apart)", "int", 8, min=2, max=13),
     ],
     # The Web page card.
     "web": [
@@ -151,6 +257,27 @@ SCREENS: dict[str, dict] = {
     "worldmap": {"title": "World map", "section": "worldmap",
                  "note": "Day and night across the world."},
     "bible": {"title": "Bible verse", "section": "bible", "note": "The Bible App's verse of the day."},
+    "clocks": {"title": "World clocks", "section": "clocks"},
+    "daily": {"title": "Daily learning", "section": "daily",
+              "note": "Word of the day (Merriam-Webster), a quote, a flag, history and sports history "
+                      "(Wikipedia), trivia (Open Trivia DB) and a phrase to learn."},
+    "launches": {"title": "Space launches", "section": "launches",
+                 "note": "Upcoming launches with a live countdown (Launch Library 2)."},
+    "updates": {"title": "Software updates", "section": "updates",
+                "note": "The latest changes on GitHub and whether this device has them. Hidden when nothing changed lately."},
+    "radar": {"title": "Weather radar", "section": "radar",
+              "note": "Rain and snow over the last hour or so around the first weather city (RainViewer, CARTO)."},
+    "gainers": {"title": "Top gainers", "section": "movers", "note": "Today's biggest US stock gains (Yahoo Finance)."},
+    "losers": {"title": "Top losers", "section": "movers", "note": "Today's biggest US stock drops (Yahoo Finance)."},
+    "most-active": {"title": "Most active stocks", "section": "movers", "note": "Today's most traded US stocks."},
+    "market-cap": {"title": "Biggest companies", "section": "movers", "note": "The largest US companies by market value."},
+    "crypto": {"title": "Crypto", "section": "crypto", "note": "Prices, 24-hour change and 7-day charts (CoinGecko)."},
+    "pixelart": {"title": "Pixel art", "section": "pixelart",
+                 "note": "Animations that play while the ticker stops for them. Tick the ones you like."},
+    "race": {"title": "Horse race", "section": "race",
+             "note": "Pick a color before the start; a random winner every time. Start one now from the Play page."},
+    "pet": {"title": "Virtual pet", "section": "pet",
+            "note": "Feed it and play with it from the Play page (the 🎮 button at the top)."},
     "status": {"title": "Device status",
                "note": "Web page address, internet, CPU, memory, disk, and any screen whose data is failing."},
     "weather": {"title": "Weather", "section": "weather", "items": "cities"},
@@ -158,9 +285,6 @@ SCREENS: dict[str, dict] = {
     "calendar": {"title": "Calendar", "section": "calendar",
                  "note": "Google Calendar: Settings > your calendar > Integrate calendar > "
                          "\"Secret address in iCal format\". Treat it like a password."},
-    "printer": {"title": "3D printer", "section": "printer",
-                "note": "Bambu Lab, shown while printing. On the printer: Settings > LAN Only Mode on, "
-                        "then Developer Mode on; the IP and access code are on that screen."},
     "alerts": {"title": "Severe weather alerts", "section": "alerts",
                "note": "National Weather Service alerts for the first weather city. Hidden when there are none."},
     "spotify": {"title": "Spotify", "section": "spotify",
@@ -173,7 +297,13 @@ SCREENS: dict[str, dict] = {
     "playoffs": {"title": "NFC playoffs"},
     "playoffs-afc": {"title": "AFC playoffs"},
     "redzone": {"title": "Red zone", "note": "Live games inside the 20; hidden when there are none."},
-    "redzone-sim": {"title": "Red zone (simulated)", "note": "Always a made-up drive, for testing the look."},
+    "packers-live": {"title": "Packers live scoreboard", "section": "scoreboard",
+                     "note": "An 8-bit stadium scoreboard: score, clock, down and distance, the last play, "
+                             "fireworks on a score. Between games it counts down to kickoff."},
+    "nfl-scores": {"title": "NFL scores", "section": "nfl_scores", "note": "Every game this week. Hidden when there are none."},
+    "basketball": {"title": "Basketball scores", "section": "basketball",
+                   "note": "Today's games, one screen per league. Each hides when it has no games."},
+    "tennis": {"title": "Tennis scores", "section": "tennis", "note": "Live and recent matches. Hidden when nothing's on."},
     "college": {"title": "College football", "section": "college"},
     "brewers": {"title": "Brewers", "note": "Last game, next game, record and series."},
 }
@@ -243,6 +373,14 @@ def clean_value(fd: dict, value, where: str):
         return text
     if kind == "map":
         return _clean_map(fd, value, what)
+    if kind == "lines":
+        items = value if isinstance(value, list) else str(value or "").splitlines()
+        lines = [str(x).strip()[: fd.get("max", 200)] for x in items if str(x).strip()]
+        if len(lines) > 30:
+            raise Invalid(f"{what}: 30 at most")
+        return lines
+    if kind == "times":
+        return _clean_times(value, what)
     if kind == "tickers":
         items = value if isinstance(value, list) else re.split(r"[\s,]+", str(value or ""))
         tickers = [str(t).strip().upper() for t in items if str(t).strip()]
@@ -254,6 +392,25 @@ def clean_value(fd: dict, value, where: str):
     if fd.get("required") and not text:
         raise Invalid(f"{what} can't be empty")
     return text
+
+
+def _clean_times(value, what: str) -> list[dict]:
+    """[{days, start, end}] from the page, checked and written the way config.toml has them."""
+    if not isinstance(value, list):
+        raise Invalid(f"{what}: expected a list of times")
+    out = []
+    for w in value:
+        if not isinstance(w, dict):
+            raise Invalid(f"{what}: each time needs days, start and end")
+        try:
+            start, end = parse_time(w.get("start")), parse_time(w.get("end"))
+        except (ValueError, TypeError):
+            raise Invalid(f"{what}: use times like 08:00")
+        item = {"days": days_value(parse_days(w.get("days")))}
+        item["start"] = start.strftime("%H:%M") if start else "00:00"
+        item["end"] = end.strftime("%H:%M") if end else "24:00"
+        out.append(item)
+    return out
 
 
 def _clean_map(fd: dict, value, what: str) -> dict:
@@ -334,6 +491,10 @@ def clean_section(name: str, sent) -> dict:
 
 def is_list(section: str, key: str) -> bool:
     return any(fd["key"] == key and fd["kind"] == "list" for fd in SECTIONS.get(section, []))
+
+
+def is_times(section: str, key: str) -> bool:
+    return any(fd["key"] == key and fd["kind"] == "times" for fd in SECTIONS.get(section, []))
 
 
 def is_map(section: str, key: str) -> bool:

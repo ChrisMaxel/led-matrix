@@ -42,6 +42,8 @@ if grep -qx 'requirements.txt' <<<"$changed"; then
 fi
 
 "$REPO/.venv/bin/python" -m ledmatrix.config_update || echo "Couldn't update config.toml; the ticker keeps its settings."
+# Compile the new code now, so the ticker doesn't have to while it starts up.
+"$REPO/.venv/bin/python" -m compileall -q "$REPO/ledmatrix" >/dev/null || true
 
 if grep -q '^deploy/' <<<"$changed" && [ "$(id -u)" -eq 0 ]; then
   bash "$REPO/deploy/install.sh"          # the services changed: put the new ones in place (restarts the ticker)

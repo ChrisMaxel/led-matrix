@@ -1,12 +1,9 @@
 """Every NFL game where a team is inside the opponent's 20, with a mini field.
-
-When no real game has a team in the red zone, a simulated drive plays out
-instead (marked "SIM" in the banner), so the screen always has something to show.
+Hidden when no game has a team in the red zone.
 """
 
 from __future__ import annotations
 
-import random
 import time
 
 from ....canvas import Canvas, Color
@@ -19,7 +16,6 @@ from ..league_assets import LeagueAssets
 WHITE: Color = (235, 235, 235)
 YELLOW: Color = (255, 200, 0)
 BANNER: Color = (170, 0, 0)
-BANNER_DIM: Color = (255, 150, 150)
 GREEN_TEXT: Color = (60, 200, 90)
 
 # Layout: a slim title banner, then two 12-pixel lines with 12x12 logos.
@@ -43,7 +39,6 @@ POSSESSION_ARROW = ["..#..", ".###.", "#####", ".###.", "..#.."]
 
 REAL_CHECK_LIVE = 15.0       # seconds between ESPN checks while games are on
 REAL_CHECK_IDLE = 60.0       # ... while nothing is on
-SIM_PLAY_SECONDS = 4.0       # one simulated play every few seconds
 
 
 def period_label(period: int) -> str:
@@ -58,125 +53,26 @@ def _dim(color: Color, k: float) -> Color:
     return tuple(round(c * k) for c in color)  # type: ignore[return-value]
 
 
-class DriveSimulator:
-    """Plays out believable red-zone drives: gains, first downs, TDs, field goals."""
-
-    def __init__(self, away: str = "KC", home: str = "SEA"):
-        self.away, self.home = away, home
-        self.scores = {away: 16, home: 33}
-        self.period, self.clock = 2, 195  # Q2 3:15
-        self.banner_note = ""
-        self.finished = False
-        self._start_drive(home)
-
-    def _start_drive(self, offense: str) -> None:
-        self.offense = offense
-        self.ytg = random.randint(12, 20)
-        self.down, self.distance = 1, 10
-        self.banner_note = ""
-
-    def _other(self, team: str) -> str:
-        return self.away if team == self.home else self.home
-
-    def step(self) -> None:
-        if self.banner_note:  # last play scored: next team takes over
-            self._start_drive(self._other(self.offense))
-            return
-
-        gain = random.choice([-3, -1, 0, 0, 1, 2, 3, 3, 4, 5, 6, 7, 9, 12, 16])
-        self.clock -= random.randint(12, 40)
-        if self.clock <= 0:
-            if self.period >= 4:
-                self.finished = True  # the screen starts a new matchup
-                self.clock = 0
-                return
-            self.period += 1
-            self.clock = 900
-        self.ytg = min(FIELD_YARDS, self.ytg - gain)
-
-        if self.ytg <= 0:
-            self.scores[self.offense] += 7
-            self.banner_note = "TOUCHDOWN!"
-        elif gain >= self.distance:
-            self.down, self.distance = 1, min(10, self.ytg)
-        else:
-            self.down += 1
-            self.distance -= gain
-            if self.down > 4:
-                self.scores[self.offense] += 3
-                self.banner_note = "FIELD GOAL"
-
-    def game(self) -> espn.LiveGame:
-        if self.banner_note:
-            down_text = self.banner_note
-        else:
-            to_go = "GOAL" if self.distance >= self.ytg else str(self.distance)
-            down_text = f"{ordinal(self.down)} & {to_go}"
-        return espn.LiveGame(
-            id="sim", state="in", period=self.period,
-            clock=f"{self.clock // 60}:{self.clock % 60:02d}",
-            away=espn.Side(self.away, "", "away", str(self.scores[self.away])),
-            home=espn.Side(self.home, "", "home", str(self.scores[self.home])),
-            possession=self.offense, down_text=down_text,
-            yards_to_goal=max(0, self.ytg), distance=self.distance, red_zone=True,
-        )
-
-
 class RedZoneScreen(Screen):
-    refresh_interval = SIM_PLAY_SECONDS
+    refresh_interval = REAL_CHECK_IDLE
 
-    def __init__(self, sport: str = "football", league: str = "nfl",
-                 simulate: bool = True, demo: bool = False):
-        """simulate: play a fake drive when no real game is in the red zone.
-        demo: always simulate, never check ESPN (for testing the look)."""
+    def __init__(self, sport: str = "football", league: str = "nfl"):
         self.sport = sport
         self.league = league
-        self.simulate = simulate or demo
-        self.demo = demo
         self.assets = LeagueAssets(sport, league, logo_size=LOGO)
         self.games: list[espn.LiveGame] = []
-        self.simulated = False
-        self._sim: DriveSimulator | None = None
-        self._real: list[espn.LiveGame] = []
-        self._any_live = False
-        self._last_check = 0.0
 
     def update_data(self) -> None:
-        now = time.monotonic()
-        check_every = REAL_CHECK_LIVE if self._any_live else REAL_CHECK_IDLE
-        if not self.demo and now - self._last_check >= check_every:
-            self._last_check = now
-            all_games = espn.scoreboard(self.sport, self.league)
-            self._any_live = any(g.state == "in" for g in all_games)
-            self._real = [g for g in all_games if g.state == "in" and g.red_zone]
-
-        if self._real:
-            games, self.simulated = self._real, False
-            self.refresh_interval = REAL_CHECK_LIVE
-        elif self.simulate:
-            if self._sim is None or self._sim.finished:
-                self._sim = self._new_simulator()
-            else:
-                self._sim.step()
-            games, self.simulated = [self._sim.game()], True
-            self.refresh_interval = SIM_PLAY_SECONDS
-        else:
-            games, self.simulated = [], False
-            self.refresh_interval = REAL_CHECK_LIVE if self._any_live else REAL_CHECK_IDLE
-
+        all_games = espn.scoreboard(self.sport, self.league)
+        live = any(g.state == "in" for g in all_games)
+        games = [g for g in all_games if g.state == "in" and g.red_zone]
+        self.refresh_interval = REAL_CHECK_LIVE if live else REAL_CHECK_IDLE
         self.assets.load([s.abbr for g in games for s in (g.away, g.home)])
         self.games = games
 
-    def _new_simulator(self) -> DriveSimulator:
-        self.assets.load([])  # fetch the team list so we can pick a random matchup
-        if len(self.assets.teams) >= 2:
-            away, home = random.sample(sorted(self.assets.teams), 2)
-            return DriveSimulator(away, home)
-        return DriveSimulator()
-
     # -- drawing -----------------------------------------------------------
     #
-    #  [============== RED ZONE · SIM ===================]
+    #  [================== RED ZONE ======================]
     #  [logo] KC    16   Q2 3:15    18 [mini field ]
     #  [logo] SEA ◆ 33   1ST & 10   YD [  ▌  |  EZ ]
 
@@ -231,9 +127,6 @@ class RedZoneScreen(Screen):
         title = "RED ZONE"
         title_w = FONT_3X5.text_width(title)
         canvas.draw_text(title, left + (right - left - title_w) // 2, 1, WHITE, FONT_3X5)
-        if self.simulated:
-            note_w = FONT_3X5.text_width("SIM")
-            canvas.draw_text("SIM", right - note_w - 2, 1, BANNER_DIM, FONT_3X5)
         return right
 
     def _draw_field(self, canvas: Canvas, game: espn.LiveGame, x0: int, defense: str) -> int:

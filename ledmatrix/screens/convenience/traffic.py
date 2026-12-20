@@ -1,19 +1,18 @@
 """Live drive time for one route, with a mini map colored by traffic.
 
-Each route in config.toml becomes its own TrafficScreen. Without a TomTom API
-key the screen runs a simulation (marked "SIM") so you can see how it looks.
+Each route in config.toml becomes its own TrafficScreen. It needs a TomTom API key
+(free; see config.toml > TRAFFIC); without one it says so.
 """
 
 from __future__ import annotations
 
 import math
-import random
 from dataclasses import replace
 from datetime import datetime
 
 from ...canvas import Canvas, Color
 from ...colors import hex_color
-from ...fonts import FONT_3X5, FONT_BIG, FONT_MEDIUM, THREE_LINES
+from ...fonts import FONT_BIG, FONT_MEDIUM, THREE_LINES
 from ...icons import ICON_SIZE, MONO_ICONS, draw_mono_icon
 from ...logos import custom_logo, draw_logo
 from ...sources import tomtom
@@ -23,7 +22,6 @@ from ..base import Screen
 WHITE: Color = (235, 235, 235)
 LABEL: Color = (150, 150, 150)
 MAP_FRAME: Color = (35, 35, 45)
-SIM_TAG: Color = (255, 110, 110)
 
 LEVEL_COLORS: dict[int, Color] = {
     FREE: (40, 200, 80),        # green
@@ -81,43 +79,6 @@ def _line(canvas: Canvas, x0: int, y0: int, x1: int, y1: int, color: Color) -> N
             y0 += sy
 
 
-class TrafficSimulator:
-    """Believable fake traffic for previewing the screen without an API key."""
-
-    def __init__(self, seed: str):
-        self.rng = random.Random(seed)
-        self.miles = self.rng.uniform(8, 18)
-        self.free_flow_s = int(self.miles * 1.6 * 60)
-        self.factor = self.rng.uniform(1.0, 1.6)
-        # A wiggly path from the bottom-left to the top-right of the map.
-        waypoints = [(0.0, 0.0)]
-        for i in range(1, 5):
-            t = i / 5
-            waypoints.append((t + self.rng.uniform(-0.12, 0.12), t + self.rng.uniform(-0.12, 0.12)))
-        waypoints.append((1.0, 1.0))
-        self.points = []
-        for (x0, y0), (x1, y1) in zip(waypoints, waypoints[1:]):
-            for k in range(10):
-                t = k / 10
-                self.points.append((33.9 + (y0 + (y1 - y0) * t) * 0.1, -84.5 + (x0 + (x1 - x0) * t) * 0.12))
-        self.points.append((34.0, -84.38))
-
-    def step(self) -> Route:
-        self.factor = min(1.9, max(1.0, self.factor + self.rng.uniform(-0.15, 0.15)))
-        n = len(self.points) - 1
-        levels = [FREE] * n
-        jams = round((self.factor - 1.0) * 5)  # more slow stretches when traffic is worse
-        for _ in range(jams):
-            start = self.rng.randrange(n)
-            length = self.rng.randint(3, 10)
-            level = self.rng.choice([SLOW, SLOW, CONGESTED, JAMMED] if self.factor > 1.3 else [SLOW, SLOW, CONGESTED])
-            for i in range(start, min(n, start + length)):
-                levels[i] = max(levels[i], level)
-        travel = int(self.free_flow_s * self.factor)
-        return Route(self.points, levels, self.miles * 1609.34, travel, self.free_flow_s,
-                     travel - self.free_flow_s)
-
-
 class TrafficScreen(Screen):
     def __init__(self, route: dict, api_key: str = "", refresh_minutes: float = 5):
         self.name = route.get("name", "ROUTE")
@@ -128,27 +89,24 @@ class TrafficScreen(Screen):
         self.color = hex_color(route.get("color"), WHITE)
         self.icon = route.get("icon", "car")
         self.api_key = api_key
-        self.simulated = not api_key
-        self.refresh_interval = 30.0 if self.simulated else refresh_minutes * 60
+        self.refresh_interval = refresh_minutes * 60
         self.route: Route | None = None
         self.updated: datetime | None = None
         self._icon_pixels = None
         self._coords = None
         self._map_cache = None    # projected route points, per route
         self._dist_cache = None   # distance along the route, per route
-        self._sim = TrafficSimulator(self.name) if self.simulated else None
 
     # -- data --------------------------------------------------------------
 
     def update_data(self) -> None:
         self._load_custom_icon()
-        if self._sim:
-            self.route = self._sim.step()
-        else:
-            if self._coords is None:
-                self._coords = (tomtom.geocode(self.origin, self.api_key),
-                                tomtom.geocode(self.destination, self.api_key))
-            self.route = tomtom.route(*self._coords, self.api_key)
+        if not self.api_key:
+            return                    # the screen asks for a TomTom key
+        if self._coords is None:
+            self._coords = (tomtom.geocode(self.origin, self.api_key),
+                            tomtom.geocode(self.destination, self.api_key))
+        self.route = tomtom.route(*self._coords, self.api_key)
         self.updated = datetime.now()
 
     def _load_custom_icon(self) -> None:
@@ -164,6 +122,9 @@ class TrafficScreen(Screen):
 
     def draw(self, canvas: Canvas) -> int:
         route = self.route
+        if not self.api_key:
+            return canvas.draw_text(f"{self.name.upper()} TRAFFIC: ADD A TOMTOM KEY ON THE WEB PAGE", 0,
+                                    THREE_LINES[1], (150, 150, 150), FONT)
         if route is None:
             return self.draw_status(canvas, f"{self.name.upper()} TRAFFIC")
 
@@ -180,8 +141,6 @@ class TrafficScreen(Screen):
             x = ICON_SIZE * 2 + 6 + 6
 
         self._draw_map(canvas, route, x, 1)
-        if self.simulated:
-            canvas.draw_text("SIM", x + 2, 2, SIM_TAG, FONT_3X5)
 
         # Title, then the traffic bar + distance (as wide as the title), then the delay.
         _, color = status_for(route)

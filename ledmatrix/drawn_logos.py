@@ -131,36 +131,6 @@ def calendar(day: date) -> Pixels:
     return [[None if px == (0, 0, 0) else px for px in row] for row in c.pixels]
 
 
-def printer(filament: Color | None = None) -> Pixels:
-    """A gantry 3D printer (like a Bambu Lab A1): frame, toolhead, bed and the part,
-    drawn in the loaded filament's color."""
-    frame: Color = (150, 150, 160)
-    head: Color = (235, 235, 235)
-    accent: Color = (0, 174, 66)           # Bambu green
-    bed: Color = (90, 90, 100)
-    part: Color = filament or (0, 200, 255)
-    px = _blank()
-
-    def rect(x0, y0, w, h, color):
-        for y in range(y0, y0 + h):
-            for x in range(x0, x0 + w):
-                if 0 <= x < SIZE and 0 <= y < SIZE:
-                    px[y][x] = color
-
-    rect(3, 2, 2, 26, frame)        # left post
-    rect(25, 2, 2, 26, frame)       # right post
-    rect(3, 2, 24, 2, frame)        # top bar
-    rect(5, 10, 20, 2, frame)       # X gantry
-    rect(12, 7, 6, 8, head)         # toolhead
-    rect(12, 7, 6, 1, accent)
-    rect(14, 15, 2, 2, accent)      # nozzle
-    rect(1, 27, 28, 2, frame)       # base
-    rect(6, 24, 18, 2, bed)         # bed
-    rect(11, 18, 8, 6, part)        # the print
-    return px
-
-
-@lru_cache(maxsize=None)
 def warning(size: int = 24) -> Pixels:
     """A yellow warning triangle with a dark "!" (unlit LEDs), size x size."""
     yellow: Color = (255, 210, 0)

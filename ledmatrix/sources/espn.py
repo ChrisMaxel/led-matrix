@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 BASE = "https://site.api.espn.com/apis/site/v2/sports"
@@ -214,6 +214,11 @@ class LiveGame:
     yards_to_goal: int = 0   # how far the offense is from the end zone
     distance: int = 0        # yards needed for a first down
     red_zone: bool = False
+    detail: str = ""         # e.g. "Final", "3rd 5:12", "Sun 12:00 PM"
+    start: datetime | None = None
+    timeouts: dict[str, int] = field(default_factory=dict)   # abbreviation -> timeouts left
+    ball_on: str = ""        # e.g. "GB 35"
+    last_play: str = ""
 
 
 def _yards_to_goal(possession_text: str, offense: str) -> int | None:
@@ -246,6 +251,11 @@ def scoreboard(sport: str, league: str) -> list[LiveGame]:
         sit = comp.get("situation") or {}
         offense = by_id.get(str(sit.get("possession", "")))
         ytg = _yards_to_goal(sit.get("possessionText", ""), offense.abbr if offense else "")
+        timeouts = {}
+        for side in ("home", "away"):
+            left = sit.get(f"{side}Timeouts")
+            if left is not None:
+                timeouts[sides[side].abbr] = int(left)
         games.append(LiveGame(
             id=event["id"],
             state=status.get("type", {}).get("state", "pre"),
@@ -258,6 +268,11 @@ def scoreboard(sport: str, league: str) -> list[LiveGame]:
             yards_to_goal=ytg if ytg is not None else (20 if sit.get("isRedZone") else 0),
             distance=int(sit.get("distance") or 0),
             red_zone=bool(sit.get("isRedZone")),
+            detail=status.get("type", {}).get("shortDetail", ""),
+            start=datetime.fromisoformat(event["date"].replace("Z", "+00:00")) if event.get("date") else None,
+            timeouts=timeouts,
+            ball_on=sit.get("possessionText", ""),
+            last_play=(sit.get("lastPlay") or {}).get("text", ""),
         ))
     return games
 
@@ -521,3 +536,87 @@ def download(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (ledmatrix ticker)"})
     with urllib.request.urlopen(req, timeout=20) as resp:
         return resp.read()
+
+
+# -- tennis ----------------------------------------------------------------------------
+
+@dataclass
+class TennisPlayer:
+    name: str            # last name, e.g. "Sinner" (doubles: "Sinner / Bolelli")
+    country: str         # e.g. "Italy"
+    flag_url: str
+    sets: list[str]      # games per set, e.g. ["6", "3", "7"] (a tiebreak as "7(5)" is kept short: "7")
+    winner: bool
+    seed: str = ""
+    athlete_id: str = ""     # ESPN's player id ("" for doubles teams)
+
+    @property
+    def headshot_url(self) -> str:
+        if not self.athlete_id:
+            return ""
+        return ("https://a.espncdn.com/combiner/i?img=/i/headshots/tennis/players/full/"
+                f"{self.athlete_id}.png&w=200&h=146")
+
+
+@dataclass
+class TennisMatch:
+    id: str
+    tournament: str      # e.g. "Australian Open"
+    major: bool          # a Grand Slam (or another event ESPN marks as major)
+    tour: str            # "ATP" or "WTA"
+    draw: str            # e.g. "Men's Singles"
+    round: str           # e.g. "Quarterfinal"
+    state: str           # "pre", "in" or "post"
+    detail: str          # e.g. "Final", "3rd Set", "Fri 3:00 AM"
+    start: datetime
+    players: list[TennisPlayer]
+
+
+def _tennis_name(c: dict) -> tuple[str, str, str, str]:
+    """(last name, country, flag image, player id)."""
+    a = c.get("athlete")
+    if a:
+        flag = a.get("flag") or {}
+        last = (a.get("shortName") or a.get("displayName") or "?").split(". ", 1)[-1]
+        link = next((l.get("href", "") for l in a.get("links") or [] if "/id/" in l.get("href", "")), "")
+        m = re.search(r"/id/(\d+)", link)
+        return last, flag.get("alt", ""), flag.get("href", ""), m.group(1) if m else ""
+    roster = c.get("roster") or {}
+    names = [x.get("lastName") or (x.get("shortName") or x.get("displayName") or "?").split(". ", 1)[-1]
+             for x in roster.get("athletes", [])]
+    return " / ".join(names) or roster.get("shortDisplayName", "?"), "", "", ""
+
+
+def tennis_matches(tour: str = "atp", dates: str = "") -> list[TennisMatch]:
+    """Every match on ESPN's tennis scoreboard for a tour (atp or wta): today's, live and
+    recent ones of the events going on now."""
+    url = f"{BASE}/tennis/{tour}/scoreboard" + (f"?dates={dates}" if dates else "")
+    data = _get(url)
+    out = []
+    for event in data.get("events", []):
+        for group in event.get("groupings") or []:
+            draw = (group.get("grouping") or {}).get("displayName", "")
+            for comp in group.get("competitions", []):
+                status = (comp.get("status") or {}).get("type", {})
+                players = []
+                for c in sorted(comp.get("competitors", []), key=lambda c: c.get("order", 0)):
+                    name, country, flag, pid = _tennis_name(c)
+                    sets = [str(int(ls.get("value", 0))) for ls in c.get("linescores", [])]
+                    players.append(TennisPlayer(name, country, flag, sets, bool(c.get("winner")),
+                                                str((c.get("curatedRank") or {}).get("current") or ""), pid))
+                if len(players) != 2:
+                    continue
+                out.append(TennisMatch(
+                    id=str(comp.get("id", "")),
+                    tournament=event.get("shortName") or event.get("name", ""),
+                    major=bool(event.get("major")),
+                    tour=tour.upper(),
+                    draw=draw,
+                    round=(comp.get("round") or {}).get("displayName", ""),
+                    state=status.get("state", "pre"),
+                    detail=status.get("shortDetail", ""),
+                    start=datetime.fromisoformat((comp.get("date") or comp.get("startDate") or
+                                                  event.get("date", "1970-01-01T00:00Z")).replace("Z", "+00:00")),
+                    players=players,
+                ))
+    return out

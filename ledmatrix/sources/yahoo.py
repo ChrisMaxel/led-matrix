@@ -66,3 +66,44 @@ def quote(symbol: str) -> Quote:
 
 def logo_url(symbol: str) -> str:
     return LOGO_URL.format(symbol=urllib.parse.quote(symbol.upper()))
+
+
+# -- market movers ----------------------------------------------------------------------------
+
+SCREENER_URL = ("https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved"
+                "?scrIds={list}&count={count}")
+MOVER_LISTS = {"gainers": "day_gainers", "losers": "day_losers", "active": "most_actives",
+               "market-cap": "largest_market_cap"}
+
+
+@dataclass
+class Mover:
+    symbol: str
+    name: str
+    price: float
+    change_pct: float
+    market_cap: float        # dollars (0 if unknown)
+    currency: str = "USD"
+
+
+def movers(kind: str, count: int = 16) -> list[Mover]:
+    """Today's top gainers, losers, most traded, or largest companies (US stocks), from
+    Yahoo's ready-made stock screens. kind: gainers, losers, active or market-cap."""
+    data = _get(SCREENER_URL.format(list=MOVER_LISTS[kind], count=max(1, min(50, count))))
+    result = (data.get("finance", {}).get("result") or [{}])[0]
+    out = []
+    for q in result.get("quotes", [])[:count]:
+        price = q.get("regularMarketPrice")
+        if price is None or not q.get("symbol"):
+            continue
+        out.append(Mover(
+            symbol=q["symbol"],
+            name=q.get("displayName") or q.get("shortName") or q["symbol"],
+            price=float(price),
+            change_pct=float(q.get("regularMarketChangePercent") or 0.0),
+            market_cap=float(q.get("marketCap") or 0.0),
+            currency=q.get("currency") or "USD",
+        ))
+    if not out:
+        raise ValueError("no stocks in that list right now")
+    return out
