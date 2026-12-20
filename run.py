@@ -1,0 +1,42 @@
+"""Start the LED matrix display.
+
+All settings live in config.toml: which screens show and when ([[screens]]), the
+panel ([display]), and each screen's own settings. Change them on the web page
+(http://localhost:8080 on this computer, or the address the status screen shows)
+or edit config.toml; the display picks up changes within a second.
+
+    python run.py                              # run with the settings in config.toml
+    python run.py --list                       # every screen you can use
+    python run.py --screens weather,stocks     # try other screens without changing config.toml
+    python run.py --display terminal           # simulator, even if config.toml says rgbmatrix
+    python run.py --seconds 10                 # quit after 10 seconds
+    python run.py --no-web                     # without the settings web page
+"""
+
+from __future__ import annotations
+
+import argparse
+
+from ledmatrix.controller import Controller
+from ledmatrix.screens import registry
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="LED matrix info display")
+    p.add_argument("--screens", help="comma-separated screens to show instead of config.toml's [[screens]]")
+    p.add_argument("--display", choices=["terminal", "rgbmatrix"], help="override [display] display")
+    p.add_argument("--seconds", type=float, help="quit after this many seconds")
+    p.add_argument("--no-web", action="store_true", help="don't start the settings web page")
+    p.add_argument("--list", action="store_true", help="list every available screen")
+    args = p.parse_args()
+
+    if args.list:
+        print("Available screens:\n" + registry.describe())
+        return
+
+    screens = [n.strip() for n in args.screens.split(",") if n.strip()] if args.screens else None
+    Controller(screens, args.display, web=not args.no_web).run(args.seconds)
+
+
+if __name__ == "__main__":
+    main()

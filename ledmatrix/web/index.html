@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED Matrix</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="apple-touch-icon" href="/logo.png">
+<style>
+  :root {
+    --bg: #101216; --card: #1a1d23; --line: #2a2e36; --text: #e8e8ea; --dim: #9aa0aa;
+    --accent: #3fa9ff; --good: #3ecf6e; --warn: #f2b632; --bad: #ff5c5c;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 16px 16px 110px; }
+  h1 { font-size: 20px; margin: 4px 0 12px; display: flex; align-items: center; gap: 10px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; }
+  .muted { color: var(--dim); font-size: 13px; }
+  .small { font-size: 12.5px; }
+  .pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--line); }
+  .pill.good { background: #173b25; color: var(--good); } .pill.bad { background: #452020; color: var(--bad); }
+  .banner { padding: 10px 12px; border-radius: 8px; margin: 10px 0; background: #3a3016; color: var(--warn); }
+  .banner.bad { background: #452020; color: var(--bad); }
+  .banner button { margin-left: 6px; }
+  canvas { width: 100%; image-rendering: pixelated; background: #000; border-radius: 6px; display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 12px; align-items: start; }
+  .field.wide { grid-column: 1 / -1; }
+  .stat { background: #14161b; border-radius: 8px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 16px; }
+  label { display: block; font-size: 13px; color: var(--dim); margin: 8px 0 3px; }
+  label.check { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 14px; margin-top: 12px; cursor: pointer; }
+  input, select, textarea { width: 100%; background: #0f1115; color: var(--text); border: 1px solid var(--line);
+         border-radius: 8px; padding: 8px 10px; font: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #2b6cb0; border-color: transparent; }
+  input[type=checkbox] { width: auto; accent-color: var(--accent); }
+  input[type=color] { padding: 2px; height: 38px; }
+  textarea { font-family: ui-monospace, Consolas, monospace; font-size: 13px; min-height: 380px; }
+  button { background: var(--line); color: var(--text); border: 0; border-radius: 8px; padding: 8px 14px;
+           font: inherit; cursor: pointer; }
+  button:hover { filter: brightness(1.2); }
+  button.primary { background: var(--accent); color: #fff; }
+  button.danger { background: #5a2323; }
+  button.small { padding: 4px 9px; font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1 1 140px; }
+  .row > .auto { flex: 0 0 auto; }
+  .row.nowrap { flex-wrap: nowrap; }
+  .row.end { align-items: flex-end; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+  .item { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 8px 0; }
+  .item.off .item-head .name { opacity: .5; }
+  .item-head { display: flex; gap: 10px; align-items: center; }
+  .item-head .name { flex: 1; font-weight: 600; cursor: pointer; min-width: 0; }
+  .item-head .name .muted { font-weight: 400; display: block; word-break: break-all; }
+  .item details > summary { margin: 6px 0 0 26px; }
+  .item details[open] > summary { margin-bottom: 4px; }
+  .block { margin: 10px 0 0 26px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .block-label { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+  .subitem { background: #15181d; border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px 10px; margin: 8px 0; }
+  .window { background: #15181d; border-radius: 8px; padding: 0 10px 10px; margin: 8px 0; }
+  .note { margin: 10px 0 0 26px; }
+  details.shared { margin: 10px 0 0 26px; }
+  details.shared > summary { margin: 0; }
+  .days { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+  .days button { padding: 5px 9px; font-size: 13px; }
+  .days button.on { background: var(--accent); color: #fff; }
+  .results button { display: block; width: 100%; text-align: left; margin: 4px 0; }
+  .add-row { margin-top: 10px; }
+  #savebar { position: fixed; left: 0; right: 0; bottom: 0; background: #1f2430; border-top: 1px solid var(--line);
+             padding: 12px 16px; display: flex; gap: 10px; justify-content: center; align-items: center; z-index: 5; }
+  #savebar[hidden] { display: none; }
+  #savebar span { margin-right: auto; max-width: 560px; flex: 1; }
+  #toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: #222731; z-index: 6;
+           border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; display: none; max-width: 90vw; }
+  #toast.bad { border-color: var(--bad); color: var(--bad); }
+  details summary { cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  .dimmer { display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; }
+  .dimmer .sun { font-size: 18px; color: var(--dim); flex: 0 0 auto; }
+  .dimmer .sun.big { font-size: 24px; color: var(--warn); }
+  .dimmer output { min-width: 3ch; font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1; padding: 0; height: 28px; background: none; border: 0; accent-color: var(--accent); }
+  input[type=range]:focus { outline: none; }
+  .level { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .level select { flex: 0 1 190px; width: auto; }
+  .level input[type=range] { min-width: 120px; }
+  .level output { min-width: 3ch; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .pair { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; margin-top: 6px; }
+  .pair input { text-transform: none; }
+  .pair input.key { text-transform: uppercase; }
+  @media (max-width: 520px) { .block, .note, details.shared, .item details > summary { margin-left: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1><img src="/logo.png" alt="" width="32" height="32" style="image-rendering:pixelated"> LED Matrix <span id="overall" class="pill">…</span></h1>
+
+  <div id="pinbox" class="card" hidden>
+    <h2>Enter password</h2>
+    <div class="row"><input id="pin" type="password" autocomplete="current-password" placeholder="Password"
+        onkeydown="if (event.key === 'Enter') savePin()">
+      <button class="primary auto" onclick="savePin()">Unlock</button></div>
+    <p id="pinerr" class="muted" hidden>That password didn't work. Try again.</p>
+  </div>
+
+  <div id="notices"></div>
+
+  <section class="card">
+    <h2>On the panel now</h2>
+    <canvas id="preview" width="128" height="32"></canvas>
+    <div class="actions">
+      <button onclick="testAlert()">Test alert</button>
+      <button class="danger" onclick="restart()">Restart app</button>
+    </div>
+  </section>
+
+  <section class="card" id="brightness-card">
+    <h2>Brightness</h2>
+    <div class="dimmer">
+      <span class="sun" aria-hidden="true">☼</span>
+      <input id="bright" type="range" min="1" max="100" step="1" aria-label="Brightness, 1 to 100">
+      <span class="sun big" aria-hidden="true">☀</span>
+      <output id="bright-val" for="bright"></output>
+    </div>
+    <p id="dim-now" class="muted small" style="margin:4px 0 0"></p>
+    <div class="block-label" style="margin-top:16px">Dim or turn off at set times</div>
+    <div id="dim-times"></div>
+    <div class="presets">
+      <button class="small" onclick="addDim('off')">+ Turn off overnight</button>
+      <button class="small" onclick="addDim('dim')">+ Dim in the evening</button>
+    </div>
+    <p class="muted small">The slider changes the panel right away. Dim times are saved with the Save button.
+      When two overlap, the darker one wins. An Until earlier than From runs past midnight.</p>
+  </section>
+
+  <section class="card">
+    <h2>Status</h2>
+    <div id="status" class="grid"></div>
+    <div id="screen-health"></div>
+  </section>
+
+  <section class="card" id="wifi-card" hidden>
+    <h2>Wi-Fi</h2>
+    <div id="wifi-status"></div>
+    <div id="wifi-join" hidden>
+      <div class="block-label" style="margin-top:12px">Networks nearby</div>
+      <div id="wifi-list" class="results"></div>
+      <div class="row end">
+        <div><label for="wifi-ssid">Network name</label>
+          <input id="wifi-ssid" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <div><label for="wifi-pass">Password</label>
+          <input id="wifi-pass" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"
+                 onkeydown="if (event.key === 'Enter') joinWifi()"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="wifi-show"> Show password</label>
+      <label class="check"><input type="checkbox" id="wifi-hidden"> This network is hidden (it isn't in the list)</label>
+      <div class="actions">
+        <button onclick="loadWifi(true)">Scan again</button>
+        <button class="primary" onclick="joinWifi()">Connect</button>
+      </div>
+    </div>
+    <div id="wifi-saved"></div>
+    <div id="wifi-settings"></div>
+  </section>
+
+  <section class="card">
+    <h2>Screens</h2>
+    <p class="muted">Tick a screen to show it and use the arrows to put them in order. Open one to choose when
+      it shows and change its settings. A screen outside its times takes no space and uses no data.</p>
+    <div id="screens"></div>
+    <div class="row add-row">
+      <select id="add-screen"></select>
+      <button class="auto" onclick="addScreen()">Add screen</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Display</h2>
+    <div class="row">
+      <div><label for="d-display">Output</label><select id="d-display">
+        <option value="rgbmatrix">LED panels (Raspberry Pi)</option><option value="terminal">Terminal simulator</option></select></div>
+      <div><label for="d-terminal_style">Simulator look</label><select id="d-terminal_style">
+        <option value="block">Squares</option><option value="led">Round dots</option></select></div>
+      <div><label for="d-panels">Panels (64×32 each)</label><input id="d-panels" type="number" min="1" max="16"></div>
+    </div>
+    <div class="row">
+      <div><label for="d-speed">Scroll speed (pixels/sec)</label><input id="d-speed" type="number" min="1" max="200"></div>
+      <div><label for="d-gap">Gap between screens (pixels)</label><input id="d-gap" type="number" min="0" max="256"></div>
+      <div><label for="d-fps">Frames per second</label><input id="d-fps" type="number" min="10" max="120"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="d-boot_screen"> Show the LED MATRIX logo and a loading bar when it starts</label>
+    <details style="margin-top:12px">
+      <summary class="muted">LED panel hardware (Raspberry Pi)</summary>
+      <div id="hardware" class="grid2"></div>
+    </details>
+    <p class="muted">Output, simulator look, panels, frames per second and the panel hardware apply after a
+      restart. Brightness and dimming are on the Brightness card.</p>
+  </section>
+
+  <section class="card">
+    <h2>Web page</h2>
+    <div id="web-settings" class="grid2"></div>
+  </section>
+
+  <section class="card">
+    <details id="advanced">
+      <summary><h2 style="display:inline">config.toml</h2></summary>
+      <p class="muted">The whole settings file, for anything not above. It's checked before saving, so a typo
+        can't break the display, and it updates by itself when the file is saved anywhere else.</p>
+      <div id="editor-note"></div>
+      <textarea id="config" spellcheck="false"></textarea>
+      <div class="actions">
+        <button id="editor-revert" hidden onclick="loadEditor()">Undo my edits here</button>
+        <button class="primary" onclick="saveConfig()">Save config.toml</button>
+      </div>
+    </details>
+  </section>
+</main>
+
+<div id="savebar" hidden>
+  <span>You have unsaved changes.</span>
+  <button onclick="discard()">Discard</button>
+  <button class="primary" onclick="save()">Save changes</button>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const DAY_MODES = { daily: "Every day", weekdays: "Weekdays", weekends: "Weekends", custom: "Pick days" };
+const DISPLAY_KEYS = ["display", "terminal_style", "panels", "speed", "gap", "fps"];
+
+let S = null;              // what the device sent: settings, schema, status
+let M = null;              // the settings being edited (a copy of S's)
+const dirty = new Set();   // what's been changed: "screens", "display", "section:steam", ...
+let saving = false;        // a save is in flight: don't treat our own change as someone else's
+let stale = false;         // config.toml changed elsewhere while there were unsaved changes here
+let editor = { version: "", dirty: false, stale: false };   // the config.toml text box
+let uid = 0;
+
+// ---- talking to the device ------------------------------------------------------
+function pin() { try { return localStorage.getItem("ledmatrix-pin") || ""; } catch { return ""; } }
+function savePin() { try { localStorage.setItem("ledmatrix-pin", $("pin").value); } catch {} $("pinbox").hidden = true; load().then(ok => ok && loadWifi()); }
+
+async function api(path, body) {
+  const opts = { headers: { "X-Pin": pin() } };
+  if (body !== undefined) {
+    opts.method = "POST";
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  if (res.status === 401) {
+    $("pinerr").hidden = !pin();   // a saved password was sent and refused
+    $("pinbox").hidden = false;
+    throw new Error("PIN required");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const err = new Error(data.error || res.statusText); err.status = res.status; throw err; }
+  return data;
+}
+
+function toast(text, bad) {
+  const t = $("toast"); t.textContent = text; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.style.display = "none", bad ? 7000 : 3000);
+}
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+
+// Build an element: h("input", {type: "text", value: "x", oninput: fn}, ...children)
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (k === "dataset") Object.assign(el.dataset, v);
+    else if (["value", "checked", "open", "hidden"].includes(k)) el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid !== null && kid !== undefined && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  }
+  return el;
+}
+function selectEl(options, value, onchange) {   // options: [[value, label], ...]
+  const el = h("select", { onchange }, options.map(([v, l]) => h("option", { value: v }, l)));
+  el.value = value ?? "";
+  return el;
+}
+
+// ---- loading everything ---------------------------------------------------------
+async function load() {
+  let st;
+  try { st = await api("/api/state"); }
+  catch (e) { if (e.message !== "PIN required") toast(e.message, true); return false; }
+  const open = new Set(M ? M.screens.filter(e => e._open).map(entryName) : []);
+  S = st;
+  M = JSON.parse(JSON.stringify({ screens: st.screens, display: st.display, sections: st.sections }));
+  for (const e of M.screens) { link(e); e._open = open.has(e.name); }
+  dirty.clear(); stale = false;
+  renderNotices(); renderStatus(); renderScreens(); renderDisplay(); renderBrightness(); renderSavebar();
+  if (!editor.dirty) await loadEditor();
+  else if (editor.version !== S.version) { editor.stale = true; renderEditorNote(); }
+  return true;
+}
+
+function touch(part) { dirty.add(part); renderSavebar(); }
+function touchSection(name) { touch("section:" + name); }
+function renderSavebar() { $("savebar").hidden = dirty.size === 0; }
+
+async function save() {
+  const blank = M.screens.find(e => e._item && !String(e._item.name || "").trim());
+  if (blank) {
+    blank._open = true; renderScreens();
+    return toast(`Give the new ${nounOf(infoOf(blank))} a short name first`, true);
+  }
+  const body = {};
+  const sections = [...dirty].filter(p => p.startsWith("section:")).map(p => p.slice(8));
+  // Renaming a route or city renames its screen too, so send the screens along with it.
+  if (dirty.has("screens") || sections.some(s => listFieldOf(s))) {
+    body.screens = M.screens.map(e => ({ name: entryName(e), enabled: e.enabled !== false,
+                                         speed: e.speed ?? "", times: e.times }));
+  }
+  if (dirty.has("display")) body.display = M.display;
+  if (sections.length) body.sections = Object.fromEntries(sections.map(s => [s, M.sections[s]]));
+  const web = sections.includes("web") ? M.sections.web : null;
+  if (web && web.enabled === false && S.sections.web.enabled !== false &&
+      !confirm("Turn the web page off? After the next restart this page is gone until enabled = true " +
+               "is put back in config.toml over SSH.")) return;
+  saving = true;
+  try {
+    await api("/api/save", body);
+    if (web) { try { localStorage.setItem("ledmatrix-pin", web.pin || ""); } catch {} }
+    toast("Saved. The panel updates in a second.");
+    await load();
+    setTimeout(refreshStatus, 1500);
+  } catch (e) { toast(e.message, true); }
+  finally { saving = false; }
+}
+
+function discard(ask = true) {
+  if (ask && dirty.size && !confirm("Throw away your unsaved changes?")) return;
+  dirty.clear(); load();
+}
+
+// Someone saved config.toml somewhere else (VS Code, another phone): pick it up.
+async function poll() {
+  try {
+    if (S && !saving && !document.hidden) {
+      const { version } = await api("/api/version");
+      if (version !== S.version && !saving) {
+        if (!dirty.size) { if (await load()) toast("Updated: config.toml was changed"); }
+        else if (!stale) { stale = true; renderNotices(); }
+      }
+      if (editor.dirty && version !== editor.version && !editor.stale) { editor.stale = true; renderEditorNote(); }
+    }
+  } catch {}
+  setTimeout(poll, 2000);
+}
+
+async function refreshStatus() {
+  try {
+    const d = await api("/api/state");
+    for (const k of ["status", "restart_needed", "config_error", "build_errors", "dim_now"]) S[k] = d[k];
+    renderNotices(); renderStatus(); renderDimNow();
+  } catch {}
+}
+
+function renderNotices() {
+  const n = [];
+  if (stale) n.push(h("div", { class: "banner" }, "config.toml was just changed somewhere else (VS Code or another " +
+    "device). Saving here keeps those changes, except settings you also changed here.",
+    h("button", { class: "small", onclick: () => discard(false) }, "Discard mine and reload")));
+  if (S.restart_needed) n.push(h("div", { class: "banner" }, "Some display changes apply after a restart.",
+    h("button", { class: "small", onclick: restart }, "Restart now")));
+  if (S.config_error) n.push(h("div", { class: "banner bad" },
+    "config.toml has a problem, so the display keeps its last good settings: " + S.config_error));
+  for (const err of S.build_errors) n.push(h("div", { class: "banner bad" }, "Screen not shown: " + err));
+  $("notices").replaceChildren(...n);
+}
+
+function renderStatus() {
+  const s = S.status;
+  const ok = s.ok;
+  $("overall").textContent = ok ? "All good" : `${s.failing.length} problem${s.failing.length === 1 ? "" : "s"}`;
+  $("overall").className = "pill " + (ok ? "good" : "bad");
+  const pct = (v) => v == null ? "—" : Math.round(v) + "%";
+  const items = [
+    ["Internet", s.internet ? "OK" : "Down"],
+    ["Address", s.ip],
+    ["CPU temp", s.cpu_temp == null ? "—" : Math.round(s.cpu_temp) + "°C"],
+    ["CPU load", pct(s.cpu_load)],
+    ["Memory", pct(s.memory)],
+    ["Disk", pct(s.disk)],
+    ["Device up", s.system_uptime],
+    ["App up", s.app_uptime],
+    ["Frames/sec", s.fps],
+    ["Brightness", s.dim >= 1 ? "Normal" : (s.dim === 0 ? "Off (dim time)" : "Dimmed")],
+  ];
+  $("status").innerHTML = items.map(([k, v]) => `<div class="stat"><span class="muted">${k}</span><b>${esc(v)}</b></div>`).join("");
+  const rows = s.screens.map(r => `<tr><td>${esc(r.screen)}</td><td>${r.active ? "" : "<span class='muted'>off schedule</span>"}</td>
+      <td style="color:var(--${r.ok ? "good" : "bad"})">${r.ok ? "OK" : esc(r.error)}</td><td class="muted">${esc(r.updated)}</td></tr>`);
+  const wasOpen = $("screen-health").querySelector("details")?.open;
+  $("screen-health").innerHTML = rows.length ? `<details style="margin-top:10px" ${wasOpen ? "open" : ""}><summary class="muted">Data for each screen</summary>
+      <table>${rows.join("")}</table></details>` : "";
+}
+
+// ---- screens and their routes / cities ------------------------------------------------
+const shortOf = (base) => base.split("/").pop();
+const infoOf = (e) => S.screen_info[shortOf(e._base)] || {};
+const itemsFor = (info) => M.sections[info.section][info.items];
+const listFieldOf = (section) => (S.schema[section] || []).find(fd => fd.kind === "list");
+const nounOf = (info) => info.items ? listFieldOf(info.section).noun : "";
+const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+
+// "convenience/traffic:work" -> the route named Work, so editing the route edits that screen.
+function link(e) {
+  const i = e.name.indexOf(":");
+  e._base = i < 0 ? e.name : e.name.slice(0, i);
+  e._item = null; e._missing = undefined;
+  const info = infoOf(e);
+  if (info.items && i >= 0) {
+    const arg = e.name.slice(i + 1);
+    e._item = itemsFor(info).find(it => sameName(it.name, arg)) || null;
+    if (!e._item) e._missing = arg;
+  }
+}
+function entryName(e) {
+  return e._item ? `${e._base}:${String(e._item.name || "").trim().toLowerCase()}` : e.name;
+}
+function titleOf(e) {
+  const info = infoOf(e), t = info.title || shortOf(e._base);
+  if (!info.items) return t;
+  if (e._item) return `${t}: ${e._item.title || e._item.name || "new " + nounOf(info)}`;
+  if (e._missing !== undefined) return `${t}: ${e._missing}`;
+  return `${t}: every ${nounOf(info)}`;
+}
+
+// When it shows, in words: "Weekdays 6 AM–9:30 AM, 4 PM–6:30 PM"
+function clock(t) {
+  let [hh, mm] = t.split(":").map(Number);
+  const ap = hh >= 12 ? "PM" : "AM"; hh = hh % 12 || 12;
+  return mm ? `${hh}:${String(mm).padStart(2, "0")} ${ap}` : `${hh} ${ap}`;
+}
+function spanText(w) {
+  if (!w.start && !w.end) return "all day";
+  return `${clock(w.start || "00:00")}–${!w.end || w.end === "00:00" ? "midnight" : clock(w.end)}`;
+}
+function daysText(d) {
+  return Array.isArray(d) ? d.map(cap).join(", ") : { daily: "Every day", weekdays: "Weekdays", weekends: "Weekends" }[d] || d;
+}
+function schedText(times) {
+  if (!times.length) return "Always";
+  const key = (w) => JSON.stringify(w.days);
+  if (times.every(w => key(w) === key(times[0]))) return `${daysText(times[0].days)} ${times.map(spanText).join(", ")}`;
+  return times.map(w => `${daysText(w.days)} ${spanText(w)}`).join("; ");
+}
+function summaryOf(e) {
+  return schedText(e.times) + (e.speed ? ` · speed ${e.speed}` : "") + (e._missing !== undefined ? ` · no such ${nounOf(infoOf(e))}` : "");
+}
+
+function renderScreens() {
+  const box = $("screens");
+  box.replaceChildren(...M.screens.map(screenItem));
+  if (!M.screens.length) box.append(h("p", { class: "muted" }, "No screens yet. Add one below."));
+  renderAdd();
+}
+
+function block(label, ...content) {
+  return h("div", { class: "block" }, h("div", { class: "block-label" }, label), ...content);
+}
+
+function screenItem(e, i) {
+  const title = h("span", {}, titleOf(e));
+  const sub = h("span", { class: "muted small" }, entryName(e));
+  const summary = h("summary", { class: "muted" }, summaryOf(e));
+  e._refresh = () => { title.textContent = titleOf(e); sub.textContent = entryName(e); summary.textContent = summaryOf(e); };
+  const details = h("details", { open: !!e._open, ontoggle: ev => { e._open = ev.target.open; } }, summary,
+    block("When it shows", whenEditor(e)),
+    block("Scroll speed", speedField(e)),
+    ...screenSettings(e));
+  const item = h("div", { class: "item" + (e.enabled === false ? " off" : "") });
+  item.append(
+    h("div", { class: "item-head" },
+      h("input", { type: "checkbox", title: "Show this screen", checked: e.enabled !== false,
+        onchange: ev => { e.enabled = ev.target.checked; item.classList.toggle("off", !e.enabled); touch("screens"); } }),
+      h("div", { class: "name", onclick: () => { details.open = !details.open; } }, title, sub),
+      h("button", { class: "small", title: "Move up", onclick: () => move(i, -1) }, "↑"),
+      h("button", { class: "small", title: "Move down", onclick: () => move(i, 1) }, "↓"),
+      h("button", { class: "small danger", title: "Take it off the list",
+        onclick: () => { M.screens.splice(i, 1); touch("screens"); renderScreens(); } }, "✕")),
+    details);
+  return item;
+}
+function move(i, d) {
+  const j = i + d; if (j < 0 || j >= M.screens.length) return;
+  [M.screens[i], M.screens[j]] = [M.screens[j], M.screens[i]]; touch("screens"); renderScreens();
+}
+
+function whenEditor(e) {
+  const box = h("div");
+  const changed = () => { touch("screens"); e._refresh(); };
+  const draw = () => box.replaceChildren(
+    ...(e.times.length ? e.times.map((w, k) => windowRow(e, w, k, draw, changed))
+                       : [h("p", { class: "muted small" }, "All the time.")]),
+    h("div", { class: "row" },
+      h("button", { class: "small auto", onclick: () => {
+        const last = e.times[e.times.length - 1];
+        e.times.push({ days: last ? JSON.parse(JSON.stringify(last.days)) : "daily", start: "", end: "" });
+        changed(); draw(); } }, e.times.length ? "+ Add another time" : "+ Only at certain times"),
+      e.times.length ? h("span", { class: "muted small" },
+        "Blank From or Until = from midnight / until midnight. An Until earlier than From runs past midnight.") : null));
+  draw();
+  return box;
+}
+
+function windowRow(e, w, k, redraw, changed) {
+  const mode = Array.isArray(w.days) ? "custom" : (w.days || "daily");
+  const labeled = (label, input) => h("div", {}, h("label", {}, label), input);
+  return h("div", { class: "window" },
+    h("div", { class: "row end" },
+      labeled("Days", selectEl(Object.entries(DAY_MODES), mode, ev => {
+        const m = ev.target.value;
+        w.days = m === "custom" ? (Array.isArray(w.days) ? w.days : ["mon", "tue", "wed", "thu", "fri"]) : m;
+        changed(); redraw(); })),
+      labeled("From", h("input", { type: "time", value: w.start || "", oninput: ev => { w.start = ev.target.value; changed(); } })),
+      labeled("Until", h("input", { type: "time", value: w.end || "", oninput: ev => { w.end = ev.target.value; changed(); } })),
+      h("button", { class: "small danger auto", title: "Remove this time",
+        onclick: () => { e.times.splice(k, 1); changed(); redraw(); } }, "✕")),
+    mode === "custom" ? h("div", { class: "days" }, DAYS.map(d => h("button", { class: w.days.includes(d) ? "on" : "",
+      onclick: () => {
+        const set = new Set(w.days); set.has(d) ? set.delete(d) : set.add(d);
+        w.days = DAYS.filter(x => set.has(x)); changed(); redraw(); } }, cap(d)))) : null);
+}
+
+function speedField(e) {
+  const short = shortOf(e._base), item = e._item ? String(e._item.name || "").toLowerCase() : "";
+  const fallback = S.speeds[`${short}:${item}`] ?? S.speeds[short] ?? M.display.speed;
+  return h("div", { class: "row" },
+    h("input", { type: "number", min: 1, max: 200, value: e.speed ?? "", placeholder: `default (${fallback})`,
+      oninput: ev => { e.speed = ev.target.value === "" ? "" : Number(ev.target.value); touch("screens"); e._refresh(); } }),
+    h("span", { class: "muted small" }, "pixels per second; blank = the default"));
+}
+
+// The screen's own settings (from its config.toml section), right under it.
+function screenSettings(e) {
+  const info = infoOf(e), out = [];
+  if (info.note) out.push(h("p", { class: "muted small note" }, info.note));
+  if (!info.section) return out;
+  const section = info.section, schema = S.schema[section], values = M.sections[section];
+  const changed = () => touchSection(section);
+  const field = (fd) => fieldInput(fd, values, changed, `${section}.${fd.key}`);
+  const plain = schema.filter(fd => fd.kind !== "list" && !fd.shared);
+  const shared = schema.filter(fd => fd.kind !== "list" && fd.shared);
+  const listFd = listFieldOf(section);
+  if (plain.length) out.push(block("Settings", h("div", { class: "grid2" }, plain.map(field))));
+  if (listFd) {
+    if (e._item) {
+      out.push(block("This " + listFd.noun, itemEditor(listFd, e._item, section, {
+        onRemove: () => deleteItem(section, listFd, e._item), onRename: () => renamed(e._item) })));
+    } else if (e._missing !== undefined) {
+      out.push(block("This " + listFd.noun, missingItem(e, info, listFd)));
+    } else {
+      out.push(block(listFd.label, listEditor(listFd, section)));
+    }
+  }
+  if (shared.length) {
+    out.push(h("details", { class: "shared" },
+      h("summary", { class: "muted small" }, `${info.title} settings for every ${listFd ? listFd.noun : "screen"}`),
+      h("div", { class: "grid2" }, shared.map(field))));
+  }
+  return out;
+}
+
+function newItem(listFd, items) {
+  const item = {};
+  for (const sub of listFd.item) if (sub.kind !== "location") item[sub.key] = JSON.parse(JSON.stringify(sub.default));
+  if (listFd.key === "routes" && items.length) item.from = items[0].from;   // most routes start at home
+  return item;
+}
+
+function deleteItem(section, listFd, item) {
+  if (!confirm(`Delete the ${listFd.noun} "${item.title || item.name || "new"}"? Its screen goes too.`)) return;
+  const items = M.sections[section][listFd.key];
+  const i = items.indexOf(item); if (i >= 0) items.splice(i, 1);
+  M.screens = M.screens.filter(x => x._item !== item);
+  touchSection(section); touch("screens"); renderScreens();
+}
+
+function renamed(item) {
+  for (const e of M.screens) if (e._item === item) e._refresh();
+  touch("screens"); renderAdd();
+}
+
+function listEditor(listFd, section) {
+  const box = h("div");
+  const draw = () => {
+    const items = M.sections[section][listFd.key];
+    box.replaceChildren(
+      ...items.map(item => itemEditor(listFd, item, section, {
+        onRemove: () => deleteItem(section, listFd, item), onRename: () => renamed(item) })),
+      items.length ? null : h("p", { class: "muted small" }, `No ${listFd.label.toLowerCase()} yet.`),
+      h("button", { class: "small", onclick: () => {
+        items.push(newItem(listFd, items)); touchSection(section); draw(); renderAdd(); } }, "+ " + listFd.add));
+  };
+  draw();
+  return box;
+}
+
+function itemEditor(listFd, item, section, { onRemove, onRename }) {
+  const box = h("div", { class: "subitem" });
+  const changed = (key) => { touchSection(section); if (["name", "title", "location"].includes(key)) onRename(); };
+  const draw = () => box.replaceChildren(
+    h("div", { class: "grid2" }, listFd.item.map(sub => sub.kind === "location"
+      ? locationField(item, () => { changed("location"); draw(); })
+      : fieldInput(sub, item, () => changed(sub.key)))),
+    h("div", { class: "actions" }, h("button", { class: "small danger", onclick: onRemove }, `Delete this ${listFd.noun}`)));
+  draw();
+  return box;
+}
+
+// A screen whose route or city isn't in config.toml any more (renamed or deleted there).
+function missingItem(e, info, listFd) {
+  const items = itemsFor(info), noun = listFd.noun;
+  const opts = [["", `Use a different ${noun}…`],
+    ...items.map((it, k) => [String(k), it.title && !sameName(it.title, it.name) ? `${it.title} (${it.name})` : it.name]),
+    ["new", `Make a new ${noun} named "${e._missing}"`]];
+  return h("div", { class: "banner" }, `There's no ${noun} named "${e._missing}" in config.toml.`,
+    h("div", { style: "margin-top:8px" }, selectEl(opts, "", ev => {
+      const v = ev.target.value; if (!v) return;
+      if (v === "new") {
+        const it = newItem(listFd, items); it.name = e._missing; items.push(it); e._item = it; touchSection(info.section);
+      } else e._item = items[Number(v)];
+      e._missing = undefined; e._open = true; touch("screens"); renderScreens(); })));
+}
+
+// One setting: text, number, on/off, choice, color, secret, tickers.
+function fieldInput(fd, obj, onChange, bind) {
+  const id = "f" + (++uid);
+  const value = obj[fd.key] ?? fd.default;
+  const set = (v, el) => { obj[fd.key] = v; onChange(); if (bind) syncBound(bind, el, v); };
+  const common = { id, dataset: bind ? { bind } : undefined };
+  const wide = fd.wide || fd.kind === "tickers" || (fd.max || 0) >= 200;
+  const wrap = (...input) => h("div", { class: "field" + (wide ? " wide" : "") },
+    h("label", { for: id }, fd.label), ...input, fd.help ? h("div", { class: "muted small" }, fd.help) : null);
+  switch (fd.kind) {
+    case "bool":
+      return h("div", { class: "field" }, h("label", { class: "check" },
+        h("input", { type: "checkbox", ...common, checked: !!value, onchange: ev => set(ev.target.checked, ev.target) }),
+        h("span", {}, fd.label)), fd.help ? h("div", { class: "muted small" }, fd.help) : null);
+    case "int":
+      return wrap(h("input", { type: "number", ...common, min: fd.min, max: fd.max, step: 1, value,
+        placeholder: String(fd.default), oninput: ev => set(ev.target.value === "" ? "" : Number(ev.target.value), ev.target) }));
+    case "select": {
+      const el = selectEl(fd.options.map(o => [o, (fd.labels || {})[o] || o || "(none)"]), value, ev => set(ev.target.value, ev.target));
+      el.id = id; if (bind) el.dataset.bind = bind;
+      return wrap(el);
+    }
+    case "color":
+      return wrap(h("input", { type: "color", ...common, value: "#" + (/^[0-9a-f]{6}$/i.test(value) ? value : "ffffff"),
+        oninput: ev => set(ev.target.value.slice(1), ev.target) }));
+    case "tickers":
+      return wrap(h("input", { type: "text", ...common, value: (value || []).join(", "), spellcheck: "false",
+        autocapitalize: "characters", oninput: ev => set(ev.target.value.split(/[\s,]+/).filter(Boolean).map(t => t.toUpperCase()), ev.target) }));
+    case "map": {
+      // Rows of key = value (a ticker and its name). Edited as [key, value] pairs, so the
+      // order and half-typed rows stay put; the device turns them back into a table.
+      const pairs = Array.isArray(value) ? value : Object.entries(value || {});
+      obj[fd.key] = pairs;
+      const list = fd.suggest && fd.suggest.length ? h("datalist", { id: id + "-list" }, fd.suggest.map(s => h("option", { value: s }))) : null;
+      const box = h("div");
+      const draw = () => box.replaceChildren(
+        ...pairs.map((p, k) => h("div", { class: "pair" },
+          h("input", { type: "text", class: "key", value: p[0], placeholder: fd.key_label, "aria-label": fd.key_label,
+            spellcheck: "false", autocapitalize: "characters", maxlength: 20,
+            oninput: ev => { p[0] = ev.target.value.toUpperCase(); onChange(); } }),
+          h("input", { type: "text", value: p[1], placeholder: fd.value_label, "aria-label": fd.value_label,
+            maxlength: fd.max, list: list ? id + "-list" : undefined, oninput: ev => { p[1] = ev.target.value; onChange(); } }),
+          h("button", { class: "small danger", title: "Remove", onclick: () => { pairs.splice(k, 1); onChange(); draw(); } }, "✕"))),
+        h("button", { class: "small", style: "margin-top:6px", onclick: () => { pairs.push(["", ""]); onChange(); draw(); } },
+          "+ " + (fd.add || "Add")));
+      draw();
+      return h("div", { class: "field wide" }, h("label", {}, fd.label), box, list,
+        fd.help ? h("div", { class: "muted small" }, fd.help) : null);
+    }
+    case "secret": {
+      const input = h("input", { type: "password", ...common, value, autocomplete: "off", spellcheck: "false",
+        oninput: ev => set(ev.target.value, ev.target) });
+      const toggle = h("button", { class: "small auto", onclick: () => {
+        const show = input.type === "password"; input.type = show ? "text" : "password"; toggle.textContent = show ? "Hide" : "Show"; } }, "Show");
+      return wrap(h("div", { class: "row nowrap" }, input, toggle));
+    }
+    default: {
+      const list = fd.suggest && fd.suggest.length ? h("datalist", { id: id + "-list" }, fd.suggest.map(s => h("option", { value: s }))) : null;
+      const input = h("input", { type: "text", ...common, value, maxlength: fd.max, list: list ? id + "-list" : undefined,
+        oninput: ev => set(ev.target.value, ev.target) });
+      return wrap(input, list, fd.icon ? iconPicker(input, v => set(v, input)) : null);
+    }
+  }
+}
+
+// An icon field's preview: what the panel will show, and for an emoji or website icon,
+// buttons to step to the next or previous match ("pizza" -> "pizza#2").
+function iconPicker(input, setValue) {
+  const img = h("img", { alt: "", width: 60, height: 60, hidden: true,
+    style: "image-rendering:pixelated;background:#000;border-radius:6px;flex:0 0 auto" });
+  const prev = h("button", { type: "button", class: "small auto", title: "Previous match", hidden: true }, "◀");
+  const next = h("button", { type: "button", class: "small auto", title: "Next match", hidden: true }, "▶");
+  const info = h("span", { class: "muted small", style: "flex:1 1 auto" });
+  let count = 0, asked = "", timer;
+  const split = (v) => { const m = /^(.*?)(?:#(\d+))?$/.exec(v.trim()); return [m[1], Number(m[2] || 1)]; };
+  async function refresh() {
+    const v = input.value.trim();
+    asked = v;
+    if (!v) { img.hidden = prev.hidden = next.hidden = true; info.textContent = ""; return; }
+    info.textContent = "Looking it up…";
+    try {
+      const r = await api("/api/icon?name=" + encodeURIComponent(v));
+      if (asked !== v) return;                 // typed on meanwhile
+      img.hidden = !r.png; if (r.png) img.src = r.png;
+      count = r.count || 0;
+      info.textContent = r.count > 1 ? `${r.label} · ${r.index} of ${r.count}` : r.label;
+      prev.hidden = next.hidden = count < 2;
+      prev.disabled = r.index <= 1; next.disabled = r.index >= count;
+    } catch (e) { if (e.message !== "PIN required") info.textContent = e.message; }
+  }
+  function step(d) {
+    const [base, n] = split(input.value);
+    const k = Math.max(1, Math.min(count || 1, n + d));
+    input.value = k === 1 ? base : `${base}#${k}`;
+    setValue(input.value);
+    refresh();
+  }
+  prev.addEventListener("click", () => step(-1));
+  next.addEventListener("click", () => step(1));
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 700); });
+  input.addEventListener("change", () => { clearTimeout(timer); refresh(); });
+  refresh();
+  return h("div", { class: "row nowrap", style: "margin-top:6px;gap:8px" }, img, prev, next, info);
+}
+
+// The same setting can show under two screens (two traffic routes share the API key): keep them in step.
+function syncBound(bind, source, v) {
+  for (const el of document.querySelectorAll("[data-bind]")) {
+    if (el === source || el.dataset.bind !== bind) continue;
+    if (el.type === "checkbox") el.checked = !!v;
+    else if (el.type === "color") el.value = "#" + v;
+    else el.value = Array.isArray(v) ? v.join(", ") : v;
+  }
+}
+
+// A weather city's location: search "Naples, FL" or a ZIP, pick the right one.
+function locationField(item, onPicked) {
+  const id = "f" + (++uid);
+  const results = h("div", { class: "results" });
+  const where = h("div", { class: "muted small" }, item.latitude != null
+    ? `Location: ${item.latitude}, ${item.longitude}` : "No location yet: search for it above.");
+  const q = h("input", { id, type: "search", placeholder: "City, ST or ZIP code",
+    onkeydown: ev => { if (ev.key === "Enter") { ev.preventDefault(); find(); } } });
+  async function find() {
+    const text = q.value.trim(); if (!text) return;
+    results.replaceChildren(h("p", { class: "muted small" }, "Searching…"));
+    try {
+      const places = await api("/api/geocode?q=" + encodeURIComponent(text));
+      results.replaceChildren(...(places.length ? places.map(p => h("button", { class: "small", onclick: () => {
+        item.latitude = p.latitude; item.longitude = p.longitude;
+        if (!item.name) item.name = p.name;
+        onPicked(); } }, p.label, h("span", { class: "muted" }, `   ${p.latitude}, ${p.longitude}`)))
+        : [h("p", { class: "muted small" }, "Nothing found. Try \"City, ST\" or a ZIP code.")]));
+    } catch (e) { results.replaceChildren(); toast(e.message, true); }
+  }
+  return h("div", { class: "field wide" }, h("label", { for: id }, "Location (search \"Naples, FL\" or a ZIP code)"),
+    h("div", { class: "row nowrap" }, q, h("button", { class: "small auto", onclick: find }, "Find")), results, where);
+}
+
+function renderAdd() {
+  const used = new Set(M.screens.map(entryName));
+  const groups = new Map();
+  for (const name of S.catalog) {
+    const cat = name.slice(0, name.lastIndexOf("/")), short = shortOf(name), info = S.screen_info[short] || {};
+    const title = info.title || short;
+    if (!groups.has(cat)) groups.set(cat, []);
+    const opts = groups.get(cat);
+    if (info.items) {
+      const noun = nounOf(info);
+      for (const it of itemsFor(info)) {
+        const n = `${name}:${String(it.name || "").trim().toLowerCase()}`;
+        if (it.name && !used.has(n)) opts.push([n, `${title}: ${it.title || it.name}`]);
+      }
+      opts.push(["new:" + name, `${title}: a new ${noun}…`]);
+      if (!used.has(name)) opts.push([name, `${title}: every ${noun}, one after another`]);
+    } else if (!used.has(name)) opts.push([name, title]);
+  }
+  $("add-screen").replaceChildren(h("option", { value: "" }, "Pick a screen to add…"),
+    ...[...groups].filter(([, o]) => o.length).map(([cat, opts]) =>
+      h("optgroup", { label: cat.split("/").map(cap).join(" › ") }, opts.map(([v, l]) => h("option", { value: v }, l)))));
+}
+
+function addScreen() {
+  const v = $("add-screen").value;
+  if (!v) return toast("Pick a screen to add first", true);
+  let e;
+  if (v.startsWith("new:")) {
+    const base = v.slice(4), info = S.screen_info[shortOf(base)], listFd = listFieldOf(info.section), items = itemsFor(info);
+    const item = newItem(listFd, items); items.push(item); touchSection(info.section);
+    e = { name: base + ":", enabled: true, speed: "", times: [], _base: base, _item: item };
+  } else {
+    e = { name: v, enabled: true, speed: "", times: [] }; link(e);
+  }
+  e._open = true;
+  M.screens.push(e); touch("screens"); renderScreens();
+  $("screens").lastElementChild.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ---- display --------------------------------------------------------------------
+function renderDisplay() {
+  for (const k of DISPLAY_KEYS) $("d-" + k).value = M.display[k] ?? "";
+  $("d-boot_screen").checked = M.display.boot_screen !== false;
+  $("hardware").replaceChildren(...S.schema.hardware.map(fd =>
+    fieldInput(fd, M.sections.hardware, () => touchSection("hardware"))));
+  $("web-settings").replaceChildren(...S.schema.web.map(fd =>
+    fieldInput(fd, M.sections.web, () => touchSection("web"))));
+  $("wifi-settings").replaceChildren(h("div", { class: "block-label", style: "margin-top:16px" }, "Setup network"),
+    ...S.schema.wifi.map(fd => fieldInput(fd, M.sections.wifi, () => touchSection("wifi"))));
+}
+for (const k of DISPLAY_KEYS) $("d-" + k).addEventListener("input", (ev) => { M.display[k] = ev.target.value; touch("display"); });
+$("d-boot_screen").addEventListener("change", (ev) => { M.display.boot_screen = ev.target.checked; touch("display"); });
+
+// ---- brightness: the dimmer slider and the dim times ------------------------------------
+// The slider saves on its own as it moves (one change at a time, always the latest).
+let brightWant = null, brightBusy = false;
+function renderBrightness() {
+  $("bright").value = M.display.brightness;
+  $("bright-val").textContent = M.display.brightness;
+  renderDimTimes(); renderDimNow();
+}
+$("bright").addEventListener("input", (ev) => {
+  const v = Number(ev.target.value);
+  $("bright-val").textContent = v;
+  M.display.brightness = v; S.display.brightness = v;
+  brightWant = v; sendBrightness();
+  renderDimNow(); renderDimTimes(true);
+});
+async function sendBrightness() {
+  if (brightBusy) return;
+  brightBusy = true; saving = true;
+  try {
+    while (brightWant !== null) {
+      const v = brightWant; brightWant = null;
+      const r = await api("/api/save", { brightness: v });
+      S.version = r.version;
+      await new Promise(res => setTimeout(res, 120));
+    }
+    if (!editor.dirty) loadEditor();
+    setTimeout(refreshStatus, 500);
+  } catch (e) { toast(e.message, true); }
+  finally { brightBusy = false; saving = false; }
+}
+
+function renderDimNow() {
+  const day = Number(M.display.brightness), now = S.dim_now;
+  $("dim-now").textContent = now === null || now === undefined || now >= day ? `On now: brightness ${day}.`
+    : now === 0 ? "On now: off, because a dim time is on." : `On now: dimmed to ${now} by a dim time.`;
+}
+
+function renderDimTimes(onlyHints) {
+  const list = M.display.dim_schedule;
+  if (onlyHints) { document.querySelectorAll("[data-dim-hint]").forEach(el => el.dispatchEvent(new Event("refresh"))); return; }
+  const changed = () => touch("display");
+  const draw = () => $("dim-times").replaceChildren(...(list.length ? list.map((w, k) => dimRow(w, k, draw, changed))
+    : [h("p", { class: "muted small", style: "margin:6px 0 0" }, "None: the same brightness all day.")]));
+  draw();
+}
+
+function dimRow(w, k, redraw, changed) {
+  const list = M.display.dim_schedule;
+  const mode = Array.isArray(w.days) ? "custom" : (w.days || "daily");
+  const labeled = (label, input) => h("div", {}, h("label", {}, label), input);
+  const off = Number(w.brightness) === 0;
+  const val = h("output", {}, off ? "" : w.brightness);
+  const hint = h("div", { class: "muted small", dataset: { dimHint: "1" } });
+  const showHint = () => {
+    const day = Number(M.display.brightness);
+    hint.textContent = !off && Number(w.brightness) >= day
+      ? `The normal brightness is ${day}, so dimming to ${w.brightness} changes nothing. Pick a lower number.` : "";
+  };
+  hint.addEventListener("refresh", showHint); showHint();
+  const range = h("input", { type: "range", min: 1, max: 100, value: off ? 20 : w.brightness, hidden: off,
+    "aria-label": "Dim to this brightness",
+    oninput: ev => { w.brightness = Number(ev.target.value); val.textContent = w.brightness; showHint(); changed(); } });
+  return h("div", { class: "window" },
+    h("div", { class: "row end" },
+      labeled("Days", selectEl(Object.entries(DAY_MODES), mode, ev => {
+        const m = ev.target.value;
+        w.days = m === "custom" ? (Array.isArray(w.days) ? w.days : ["mon", "tue", "wed", "thu", "fri"]) : m;
+        changed(); redraw(); })),
+      labeled("From", h("input", { type: "time", value: w.start || "", oninput: ev => { w.start = ev.target.value; changed(); } })),
+      labeled("Until", h("input", { type: "time", value: w.end || "", oninput: ev => { w.end = ev.target.value; changed(); } })),
+      h("button", { class: "small danger auto", title: "Remove this dim time",
+        onclick: () => { list.splice(k, 1); changed(); redraw(); } }, "✕")),
+    mode === "custom" ? h("div", { class: "days" }, DAYS.map(d => h("button", { class: w.days.includes(d) ? "on" : "",
+      onclick: () => {
+        const set = new Set(w.days); set.has(d) ? set.delete(d) : set.add(d);
+        w.days = DAYS.filter(x => set.has(x)); changed(); redraw(); } }, cap(d)))) : null,
+    h("div", { class: "level" },
+      selectEl([["off", "Turn the panels off"], ["dim", "Dim to"]], off ? "off" : "dim", ev => {
+        w.brightness = ev.target.value === "off" ? 0 : Math.max(1, Math.min(20, Number(M.display.brightness) - 1));
+        changed(); redraw(); }),
+      range, val),
+    hint);
+}
+
+function addDim(kind) {
+  const day = Number(M.display.brightness);
+  M.display.dim_schedule.push(kind === "off"
+    ? { days: "daily", start: "23:00", end: "06:00", brightness: 0 }
+    : { days: "daily", start: "21:00", end: "23:00", brightness: Math.max(1, Math.min(20, day - 1)) });
+  touch("display"); renderDimTimes();
+}
+
+// ---- the config.toml text box -----------------------------------------------------
+async function loadEditor() {
+  try {
+    const r = await api("/api/config");
+    $("config").value = r.text;
+    editor = { version: r.version, dirty: false, stale: false };
+  } catch (e) { if (e.message !== "PIN required") toast(e.message, true); }
+  renderEditorNote();
+}
+$("config").addEventListener("input", () => { if (!editor.dirty) { editor.dirty = true; renderEditorNote(); } });
+function renderEditorNote() {
+  $("editor-note").replaceChildren(...(editor.stale ? [h("div", { class: "banner" },
+    "config.toml changed since you started editing it here.",
+    h("button", { class: "small", onclick: loadEditor }, "Load the latest (drops your edits here)"))] : []));
+  $("editor-revert").hidden = !editor.dirty;
+}
+async function saveConfig() {
+  if (dirty.size && !confirm("Saving config.toml throws away the other unsaved changes on this page. Continue?")) return;
+  saving = true;
+  try {
+    await api("/api/config", { text: $("config").value, version: editor.version });
+    editor.dirty = false;
+    toast("Saved config.toml. The panel updates in a second.");
+    dirty.clear();
+    await load();
+    setTimeout(refreshStatus, 1500);
+  } catch (e) {
+    toast(e.message, true);
+    if (e.status === 409) { editor.stale = true; renderEditorNote(); }
+  } finally { saving = false; }
+}
+
+// ---- Wi-Fi ---------------------------------------------------------------------------
+let W = null;              // what the device sent about Wi-Fi
+let wifiHold = 0;          // keep the "joining" instructions up until this time (ms)
+let wifiScrolled = false;
+
+async function loadWifi(rescan) {
+  if (rescan) toast("Looking for networks…");
+  try { W = await api("/api/wifi" + (rescan ? "?scan=1" : "")); }
+  catch (e) { if (rescan && e.message !== "PIN required") toast(e.message, true); return; }
+  if (Date.now() >= wifiHold) renderWifi();
+}
+
+function renderWifi() {
+  const w = W;
+  $("wifi-card").hidden = false;
+  $("wifi-join").hidden = !w.available;
+  if (!w.available) {
+    $("wifi-status").replaceChildren(h("p", { class: "muted" },
+      "Wi-Fi settings appear here when this page runs on the Raspberry Pi."));
+    $("wifi-saved").replaceChildren();
+    return;
+  }
+  const now = w.mode === "connected" ? ["Connected to ", h("b", {}, w.ssid || "Wi-Fi"), w.signal ? ` · signal ${w.signal}%` : ""]
+    : w.mode === "wired" ? ["Connected by network cable."]
+    : w.mode === "setup" ? ["Running its own setup network, ", h("b", {}, w.setup_ssid), "."]
+    : w.mode === "connecting" ? ["Joining ", h("b", {}, w.connecting), "…"]
+    : ["Not connected."];
+  const st = [h("p", { style: "margin:0" }, ...now)];
+  if (w.mode === "setup") st.push(h("div", { class: "banner" },
+    "The ticker isn't on your Wi-Fi yet. Pick your network below, type its password and tap Connect."));
+  if (w.last_error && !w.connecting) st.push(h("div", { class: "banner bad" }, w.last_error));
+  $("wifi-status").replaceChildren(...st);
+
+  $("wifi-list").replaceChildren(...(w.networks.length ? w.networks.map(n => h("button", { type: "button", onclick: () => pickWifi(n) },
+      h("b", {}, n.ssid), " ",
+      h("span", { class: "muted" }, [`${n.signal}%`, n.secure ? "password" : "open", n.band, n.in_use ? "connected" : ""].filter(Boolean).join(" · "))))
+    : [h("p", { class: "muted" }, "No networks found yet. Tap Scan again, or type the name below.")]));
+
+  const saved = w.saved.map(s => h("div", { class: "row nowrap", style: "margin-top:6px" },
+    h("span", {}, s.ssid, s.active ? h("span", { class: "muted" }, " · in use") : ""),
+    h("button", { class: "small auto", onclick: () => forgetWifi(s) }, "Forget")));
+  $("wifi-saved").replaceChildren(...(saved.length ? [h("div", { class: "block-label", style: "margin-top:16px" }, "Saved networks"), ...saved] : []),
+    h("p", { class: "muted small" }, `The ticker joins any saved network in reach. If it can't join one after starting ` +
+      `(within 10 to 90 seconds, sooner when none is nearby), it starts its own Wi-Fi network, ${w.setup_ssid}, and ` +
+      `the panel shows the steps: join that from a phone and open http://${w.setup_address}:${location.port || 80} to pick a network.`));
+
+  if (w.mode === "setup" && !wifiScrolled) { wifiScrolled = true; $("wifi-card").scrollIntoView({ block: "start" }); }
+}
+
+function pickWifi(n) {
+  $("wifi-ssid").value = n.ssid;
+  $("wifi-hidden").checked = false;
+  $("wifi-pass").value = "";
+  $("wifi-pass").disabled = !n.secure;
+  $("wifi-pass").placeholder = n.secure ? "" : "Open network: no password";
+  if (n.secure) $("wifi-pass").focus();
+}
+$("wifi-ssid").addEventListener("input", () => { $("wifi-pass").disabled = false; $("wifi-pass").placeholder = ""; });
+$("wifi-show").addEventListener("change", (ev) => { $("wifi-pass").type = ev.target.checked ? "text" : "password"; });
+
+async function joinWifi() {
+  const ssid = $("wifi-ssid").value.trim(), password = $("wifi-pass").disabled ? "" : $("wifi-pass").value;
+  if (!ssid) return toast("Pick a network or type its name", true);
+  if (password && (password.length < 8 || password.length > 64)) return toast("Wi-Fi passwords are 8 to 63 characters", true);
+  const wasSetup = W.mode === "setup", port = location.port || 80;
+  try { await api("/api/wifi/connect", { ssid, password, hidden: $("wifi-hidden").checked }); }
+  catch (e) { return toast(e.message, true); }
+  $("wifi-pass").value = "";
+  wifiHold = Date.now() + 120000;
+  const p = (text) => h("p", { style: "margin:6px 0" }, text);
+  $("wifi-status").replaceChildren(h("div", { class: "banner" },
+    p(`Joining ${ssid}. The ticker leaves its current network to do it, so this page stops answering in a few seconds.`),
+    p(`If it works, the panel flashes WI-FI CONNECTED with its new address. Switch this phone or computer to ${ssid}, ` +
+      `then open http://${W.hostname}.local:${port} or that address.`),
+    p(wasSetup ? `If the password was wrong, ${W.setup_ssid} comes back within about a minute. Join it again, ` +
+                 `open http://${W.setup_address}:${port} and try again.`
+               : `If it doesn't work, the ticker goes back to the network it was on, or starts ${W.setup_ssid}.`)));
+  $("wifi-card").scrollIntoView({ block: "start" });
+}
+
+async function forgetWifi(s) {
+  const question = s.active
+    ? `Forget ${s.ssid}? The ticker disconnects now and starts its setup network, ${W.setup_ssid}, ` +
+      `so Wi-Fi can be picked from a phone. Do this before giving it away.`
+    : `Forget ${s.ssid}?`;
+  if (!confirm(question)) return;
+  try {
+    const r = await api("/api/wifi/forget", { uuid: s.uuid });
+    if (r.disconnecting) {
+      wifiHold = Date.now() + 120000;
+      $("wifi-status").replaceChildren(h("div", { class: "banner" },
+        `Forgot ${s.ssid}. In a few seconds the panel shows the setup instructions: join ${W.setup_ssid} ` +
+        `and open http://${W.setup_address}:${location.port || 80}.`));
+    } else { toast("Forgotten"); loadWifi(); }
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---- buttons -------------------------------------------------------------------------
+async function testAlert() {
+  try { await api("/api/test-alert", {}); toast("Showing a test alert"); } catch (e) { toast(e.message, true); }
+}
+async function restart() {
+  try { await api("/api/restart", {}); toast("Restarting… this page reconnects in a few seconds."); setTimeout(load, 6000); }
+  catch (e) { toast(e.message, true); }
+}
+document.addEventListener("keydown", (ev) => {   // Ctrl+S / Cmd+S saves
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") {
+    ev.preventDefault();
+    if (document.activeElement === $("config")) saveConfig(); else if (dirty.size) save();
+  }
+});
+window.addEventListener("beforeunload", (ev) => { if (dirty.size || editor.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+
+// ---- live preview ------------------------------------------------------------------
+async function preview() {
+  try {
+    if (!document.hidden) {
+      const f = await api("/api/frame");
+      const c = $("preview");
+      const scale = 4;
+      if (c.width !== f.w * scale) { c.width = f.w * scale; c.height = f.h * scale; }
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height);
+      const rgb = atob(f.rgb);
+      for (let y = 0, k = 0; y < f.h; y++) for (let x = 0; x < f.w; x++, k += 3) {
+        const r = rgb.charCodeAt(k), g = rgb.charCodeAt(k + 1), b = rgb.charCodeAt(k + 2);
+        ctx.fillStyle = (r | g | b) ? `rgb(${r},${g},${b})` : "#161616";
+        ctx.beginPath(); ctx.arc(x * scale + 2, y * scale + 2, (r | g | b) ? 1.8 : 0.8, 0, 6.3); ctx.fill();
+      }
+    }
+  } catch {}
+  setTimeout(preview, 250);
+}
+
+load().then(() => loadWifi()); preview(); poll();
+setInterval(() => { if (S && !document.hidden) refreshStatus(); }, 10000);
+setInterval(() => { if (W && W.available && !document.hidden && Date.now() >= wifiHold) loadWifi(); }, 10000);
+</script>
+</body>
+</html>

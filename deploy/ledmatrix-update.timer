@@ -1,0 +1,12 @@
+# Checks GitHub for a newer version of the ticker once a day, around 4 AM. If the Pi
+# was off then, it checks soon after it's next turned on.
+[Unit]
+Description=Check GitHub for ticker updates every day
+
+[Timer]
+OnCalendar=*-*-* 04:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+# Gets the latest code from GitHub (deploy/update.sh). Started every night by
+# ledmatrix-update.timer, or by hand: sudo systemctl start ledmatrix-update
+# What it did: journalctl -u ledmatrix-update
+[Unit]
+Description=Update the LED matrix ticker from GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash @REPO@/deploy/update.sh

@@ -1,0 +1,27 @@
+# --- Your own settings and pictures: never uploaded -------------------------------
+# API keys, addresses, calendars, the web page's password
+config.toml
+config.toml.tmp
+config.seen.json
+# Icons that are yours (a company logo, a photo): put them in assets/my-icons/
+assets/my-icons/
+
+# --- Downloaded and generated files: they come back by themselves ------------------
+assets/cache/
+assets/art/
+assets/logos/
+assets/headshots/
+
+# --- Python --------------------------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- Editors, tools and scratch files --------------------------------------------------
+.claude/
+.vscode/
+.idea/
+*.tmp
+/*.png
+/BUILD-GUIDE.html

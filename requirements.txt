@@ -1,0 +1,9 @@
+# Optional extras: every screen still runs without them, with less detail.
+pillow                  # logos, headshots, album art, game icons
+tomlkit                 # saving settings from the web page (keeps config.toml's comments)
+icalendar               # calendar screen
+recurring-ical-events   # calendar screen: repeating events
+paho-mqtt               # Bambu printer screen
+
+# On the Raspberry Pi you also need rpi-rgb-led-matrix, which is installed from
+# source (it isn't on PyPI). See README > Raspberry Pi.

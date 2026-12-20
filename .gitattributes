@@ -1,0 +1,10 @@
+# Scripts and service files run on the Pi: always Unix line endings.
+*.sh       text eol=lf
+*.service  text eol=lf
+*.timer    text eol=lf
+*.py       text eol=lf
+*.toml     text eol=lf
+# Windows batch files: Windows line endings.
+*.bat      text eol=crlf
+*.png      binary
+*.bdf      text eol=lf

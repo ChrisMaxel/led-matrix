@@ -1,0 +1,311 @@
+# LED matrix settings: the example that ships with the code.
+#
+# Your own settings live in config.toml, next to this file. It's made from this one
+# the first time the app starts, and git never uploads it, so your API keys,
+# addresses and calendars stay on your device. Change settings on the web page
+# (http://<the Pi's address>:8080) or in config.toml, not here.
+#
+# When an update adds a screen or a setting here, `python -m ledmatrix.config_update`
+# (update-config.bat on Windows; on the Pi it runs after every update) copies just
+# the new parts into config.toml without touching anything you've set.
+
+# ---------------------------------------------------------------------------
+# DISPLAY
+# ---------------------------------------------------------------------------
+[display]
+display = "rgbmatrix"       # "rgbmatrix" = LED panels on the Pi, "terminal" = simulator on a PC
+terminal_style = "block"    # simulator look: "block" (squares) or "led" (round dots)
+panels = 5                  # 64x32 panels chained side by side
+fps = 60
+speed = 25                  # default scroll speed, pixels/second
+gap = 32                    # blank pixels between screens
+boot_screen = true          # LED MATRIX logo and a loading bar at start-up
+# Dim the panels, or turn them off, at set times (the web page's Brightness card).
+# brightness: 1-100, or 0 = off. days: "daily", "weekdays", "weekends" or a list
+# like ["fri", "sat"]. An end before the start runs past midnight. When two times
+# overlap, the darker one wins. The normal brightness is under [hardware].
+dim_schedule = [
+    {days = "daily", start = "23:00", end = "06:00", brightness = 20},
+]
+
+# ---------------------------------------------------------------------------
+# WEB PAGE (settings from a phone or computer on your home network)
+# ---------------------------------------------------------------------------
+[web]
+enabled = true
+port = 8080
+pin = ""                    # password for the web page ("" = no password); set one on the page
+
+# ---------------------------------------------------------------------------
+# WI-FI (Raspberry Pi). Pick or change networks on the web page's Wi-Fi card.
+# If the Pi can't join a saved network after starting (10 seconds when none is
+# saved, 45 when none is nearby, 90 otherwise), it starts its own open Wi-Fi
+# network, LED-Matrix-Setup: join it from a phone and open http://10.42.0.1:8080
+# to choose a network. The panel shows these steps.
+# ---------------------------------------------------------------------------
+[wifi]
+setup_network = true        # false = never start the setup network
+
+# ---------------------------------------------------------------------------
+# SEVERE WEATHER ALERTS (National Weather Service, for the first weather city)
+# ---------------------------------------------------------------------------
+[alerts]
+min_severity = "Severe"     # Minor, Moderate, Severe or Extreme
+
+# ---------------------------------------------------------------------------
+# SCREENS, in scroll order. Each [[screens]] block is one screen. Optional:
+#   enabled = false            keep it in the list but don't show it
+#   days = "weekdays"          "daily", "weekdays", "weekends", or ["mon", "wed"]
+#   start = "06:00"            only show between these times (24-hour clock;
+#   end = "09:30"              an end before the start runs past midnight)
+#   times = ["06:00-09:30", "16:00-18:30"]    several times a day, instead of start/end
+#   speed = 40                 scroll speed for this screen
+# Every name: python run.py --list (":name" picks one traffic route or weather city).
+# ---------------------------------------------------------------------------
+[[screens]]
+name = "convenience/weather"
+enabled = true
+
+[[screens]]
+name = "convenience/alerts"
+enabled = true
+
+[[screens]]
+name = "convenience/traffic:work"
+enabled = false
+days = "weekdays"
+start = "06:00"
+end = "09:30"
+
+[[screens]]
+name = "convenience/calendar"
+enabled = false
+
+[[screens]]
+name = "convenience/printer"
+enabled = false
+
+[[screens]]
+name = "finance/stocks"
+enabled = false
+
+[[screens]]
+name = "entertainment/spotify"
+enabled = false
+
+[[screens]]
+name = "entertainment/steam"
+enabled = true
+
+[[screens]]
+name = "sports/football/packers"
+enabled = false
+
+[[screens]]
+name = "sports/football/packers-news"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "sports/football/playoffs"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "sports/football/playoffs-afc"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "sports/football/redzone"
+enabled = false
+
+[[screens]]
+name = "sports/football/redzone-sim"
+enabled = false
+
+[[screens]]
+name = "sports/football/college"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "sports/baseball/brewers"
+enabled = false
+
+[[screens]]
+name = "general/text"
+enabled = false
+
+[[screens]]
+name = "general/worldmap"
+enabled = true
+
+[[screens]]
+name = "general/bible"
+enabled = false
+speed = 40
+
+[[screens]]
+name = "general/status"
+enabled = false
+
+# ---------------------------------------------------------------------------
+# GENERAL
+# ---------------------------------------------------------------------------
+[text]
+message = "Hello World!"
+color = "00c8ff"
+
+# ---------------------------------------------------------------------------
+# SPORTS: NEWS
+# ---------------------------------------------------------------------------
+[news]
+max_age_hours = 24      # only stories this new; the screen hides when there are none
+
+# ---------------------------------------------------------------------------
+# CONVENIENCE: WEATHER
+# ---------------------------------------------------------------------------
+# Each city is its own screen: "weather" shows them all, "weather:naples" just one.
+# Easiest on the web page (search by city or ZIP). By hand: copy a [[weather.cities]]
+# block; find coordinates by right-clicking the spot in Google Maps (the first
+# numbers are latitude, longitude).
+# forecast = false shows just the current conditions (good for a second city).
+
+[[weather.cities]]
+name = "Green Bay"
+latitude = 44.5192
+longitude = -88.0198
+forecast = true
+
+# ---------------------------------------------------------------------------
+# FINANCE: STOCKS (Yahoo Finance, delayed up to 15 minutes)
+# ---------------------------------------------------------------------------
+[stocks]
+refresh_minutes = 15
+tickers = ["^GSPC", "^DJI", "^IXIC", "MSFT", "NVDA", "GOOGL", "TSLA"]
+
+# Optional: a name to show instead of the symbol.
+[stocks.names]
+# "BRK-B" = "BERKSHIRE"
+
+# Optional: your own logo for a symbol: a PNG name (assets/my-icons/ or
+# assets/icons/), an emoji word ("rocket", "rocket#2"), or "site:company.com".
+[stocks.logos]
+# "^GSPC" = "chart"
+
+# ---------------------------------------------------------------------------
+# CONVENIENCE: CALENDAR
+# Google Calendar: open calendar.google.com > Settings (gear) > click your
+# calendar on the left > "Integrate calendar" > copy "Secret address in iCal
+# format". Treat that address like a password. Add one block per calendar,
+# each with its own color. Needs: pip install icalendar recurring-ical-events
+# ---------------------------------------------------------------------------
+[calendar]
+days = 7                # how far ahead to show
+max_events = 20
+
+[[calendar.calendars]]
+name = "US Holidays"
+url = "https://calendar.google.com/calendar/ical/en.usa.official%23holiday%40group.v.calendar.google.com/public/basic.ics"
+color = "a5998c"
+
+# ---------------------------------------------------------------------------
+# ENTERTAINMENT: SPOTIFY (now playing; hidden when nothing is playing)
+# One-time setup (needs Spotify Premium on the account that creates the app):
+#   1. https://developer.spotify.com/dashboard > Create app.
+#      Redirect URI: http://127.0.0.1:8888/callback   API: Web API
+#   2. Paste the app's Client ID and Client secret below (or on the web page).
+#   3. Run:  python -m ledmatrix.sources.spotify   and log in.
+#      (On the Pi over SSH: add --paste, or run it on your PC and copy
+#      assets/cache/spotify_token.json over.)
+# ---------------------------------------------------------------------------
+[spotify]
+client_id = ""
+client_secret = ""
+
+# ---------------------------------------------------------------------------
+# ENTERTAINMENT: STEAM (top games on sale, no key needed)
+# ---------------------------------------------------------------------------
+[steam]
+count = 3
+country = "us"          # store region for prices
+
+# ---------------------------------------------------------------------------
+# SPORTS: COLLEGE FOOTBALL
+# ---------------------------------------------------------------------------
+[college]
+max_games = 12
+ranked_only = true      # only games with a Top 25 team
+
+# ---------------------------------------------------------------------------
+# GENERAL: WORLD MAP (day and night)
+# ---------------------------------------------------------------------------
+[worldmap]
+width = 128             # pixels wide (the panel is 32 tall)
+marker = true           # red dot at home (the first weather city)
+show_sun = true         # yellow dot where the sun is straight overhead
+
+# ---------------------------------------------------------------------------
+# GENERAL: BIBLE VERSE OF THE DAY (from the Bible App)
+# ---------------------------------------------------------------------------
+[bible]
+version = "NIV"         # translation for the backup source (BibleGateway)
+# icon = "book"         # an icon instead of the built-in logo (a PNG name or an emoji word)
+
+# ---------------------------------------------------------------------------
+# CONVENIENCE: 3D PRINTER (Bambu Lab; shows while printing, hidden when idle)
+# Needs: pip install paho-mqtt
+# On the printer: Settings > LAN Only Mode ON, then Developer Mode ON. Note this
+# turns off Bambu Handy and cloud printing; Bambu Studio still works over LAN.
+# The access code and IP are on the same screen; the serial number is under
+# Settings > Device (or on the sticker on the back).
+# ---------------------------------------------------------------------------
+[printer]
+name = "A1"
+host = ""               # printer IP address, e.g. "192.168.1.50"
+serial = ""
+access_code = ""
+show_finished_minutes = 30
+
+# ---------------------------------------------------------------------------
+# HARDWARE (only used when display = "rgbmatrix" under [display])
+# ---------------------------------------------------------------------------
+[hardware]
+hardware_mapping = "regular"        # SEENGREAT board = regular; Adafruit Bonnet = adafruit-hat
+panel_type = ""                     # set to "FM6126A" if the panels stay dark
+brightness = 70                     # 1-100, the normal brightness (dim times are under [display])
+gpio_slowdown = 2                   # raise if pixels sparkle or look garbled (Pi 3: 1-2, Pi 4: 3-4)
+
+# ---------------------------------------------------------------------------
+# CONVENIENCE: TRAFFIC
+# Live drive times come from TomTom (free: 2,500 requests/day, no credit card).
+#   1. Sign up at https://developer.tomtom.com and create an API key.
+#   2. Paste it below or on the web page (or set the TOMTOM_API_KEY environment variable).
+# Until a key is set, each route shows a simulation marked "SIM".
+#
+# Easiest on the web page. By hand: copy one [[traffic.routes]] block, paste it at
+# the bottom, and change the values. Each route becomes its own screen.
+#   name      - short id, used to pick one route (traffic:work) or its speed
+#   title     - shown on the panel, e.g. WORK, PARENTS (keep it short)
+#   from, to  - full street addresses
+#   color     - hex color for the title, the start dot on the map, built-in icons
+#   icon      - shown big at the start of the screen. Any of:
+#                 a built-in icon: briefcase, heart, house, car, star, building,
+#                 school, cart, dumbbell
+#                 a word to find an emoji: tennis, coffee ("tennis#2" = the next match)
+#                 site:company.com for that website's own icon
+#                 a PNG you put in assets/my-icons/, by file name
+# ---------------------------------------------------------------------------
+
+[traffic]
+api_key = ""
+refresh_minutes = 5
+
+[[traffic.routes]]
+name = "Work"
+title = "WORK"
+from = "1265 Lombardi Ave, Green Bay, WI 54304"
+to = "2077 Airport Dr, Green Bay, WI 54313"
+color = "00c8ff"
+icon = "briefcase"
