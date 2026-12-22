@@ -212,6 +212,12 @@ def _pixelart(cfg: dict, arg: str) -> list[Screen]:
     return [PixelArtScreen.from_config(cfg, only=arg)]
 
 
+def _breaks(cfg: dict, arg: str) -> list[Screen]:
+    from .fun.pixelart import PixelArtScreen
+
+    return [PixelArtScreen.breaks_from_config(cfg)]
+
+
 def _art(key: str) -> Factory:
     """One pixel-art scene as its own screen ("art/farm"), with its own settings."""
     def make(cfg: dict, arg: str) -> list[Screen]:
@@ -321,6 +327,7 @@ CATALOG: dict[str, dict[str, Factory]] = {
     },
     "fun": {
         "pixelart": _pixelart,
+        "breaks": _breaks,
         "race": _race,
         "pet": _pet,
         "train": _train,

@@ -191,6 +191,7 @@ takes up no space.
 | finance | `finance/crypto` | Top coins (or yours) with logos, 24-hour change and a 7-day chart (CoinGecko) |
 | art | `art/farm`, `art/city`... | Pixel-art scenes and animations, each a screen of its own: a farm, a lake cabin, a garden, a campfire, a road trip, a cozy window, a football stadium and a lighthouse that follow the real weather; fireworks, the deep sea, an aquarium, a city skyline, mountains, arcade games and more |
 | fun | `fun/pixelart` | The Pixel art mix: takes turns through the pixel-art scenes you tick |
+| fun | `fun/breaks` | Pixel art between screens: a short scene between the other screens, from the ones you tick, on its own schedule |
 | fun | `fun/pet` | A dog (or cat) that comes by between screens and does a trick: ball, frisbee, squirrel, snack, newspaper |
 | fun | `fun/train` | A little steam train that rolls through between screens |
 | fun | `fun/race` | A 6-lane horse (or rubber duck) race with a random winner; pick a color first |
@@ -375,7 +376,12 @@ dark (or behind a matching strip: bubbles before the aquarium, embers before the
 the ticker stops while it plays, and it scrolls out the same way.
 
 **The Pixel art mix** (`fun/pixelart`) takes turns through the ones you tick under
-`[pixelart]`, and makes the short breaks between screens and the fun-only times (below).
+`[pixelart]`, and fills the fun-only times (below).
+
+**Pixel art between screens** (`fun/breaks`) puts a short scene (8 seconds, `seconds`)
+between the other screens, after every `every` screens, a different one each time from
+the ones you tick under `[breaks]`. Give it days and times like any screen (When it
+shows), e.g. only on weekend mornings.
 
 **Weather scenes:** the farm, lake cabin, garden, campfire, road trip, cozy window,
 football stadium and lighthouse follow the real weather at the first weather city
@@ -422,8 +428,7 @@ winter, cloudy, rain, snow, a thunderstorm or fog (`farm_look`), and day, sunset
   up to an hour.
 - **Keep one up for a while:** on the Play page, pick an animation (or all of them taking
   turns) and 5 minutes to 2 hours, or until you stop it. The ticker waits, then carries on.
-- **Between screens too:** tick "Also play a short one between screens" (`between_screens`,
-  `between_every`).
+- **Between screens too:** turn on Pixel art between screens (`fun/breaks`, above).
 - **Fun-only times:** `fun_times` (days and times) shows only the fun screens then.
 - To see one: `python run.py --screens art/fire` (names: aquarium, fire, life, code, lava,
   city, mountains, beach, desert, winter, aurora, synthwave, farm, lake, garden, campfire,
@@ -498,6 +503,7 @@ python run.py --display terminal --no-boot --screens convenience/radar
 python run.py --display terminal --no-boot --screens fun/pixelart
 python run.py --display terminal --no-boot --screens art/aquarium
 python run.py --display terminal --no-boot --screens art/farm --weather snow --time night
+python run.py --display terminal --no-boot --screens general/clocks,general/daily:word,fun/breaks
 python run.py --display terminal --no-boot --screens fun/race
 python run.py --display terminal --no-boot --screens general/clocks,fun/pet:frisbee,general/daily:word,fun/train
 ```

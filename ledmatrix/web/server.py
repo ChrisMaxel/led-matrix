@@ -633,6 +633,14 @@ def make_handler(ctl: "Controller"):
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
+    # Windows lets a second program share a port that allows reuse, and then answers from
+    # either at random (a page that hangs, or an old copy's page): one copy per port there.
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self) -> None:
+        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
     def handle_error(self, request, client_address) -> None:
         # A phone locking or a tab closing mid-answer isn't a problem worth printing

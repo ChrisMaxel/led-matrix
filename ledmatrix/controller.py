@@ -180,9 +180,10 @@ class Controller:
         p = self.cfg.get("pixelart", {})
         extras: list[Screen] = []
         try:
-            if p.get("between_screens"):
+            # The older switch for breaks; the Pixel art between screens screen (fun/breaks) replaces it.
+            if p.get("between_screens") and not any(getattr(s, "breaks", False) for s in screens):
                 extras.append(PixelArtScreen.from_config(self.cfg, between=True))
-            if settings.fun_times(self.cfg) and not any(s.fun for s in screens):
+            if settings.fun_times(self.cfg) and not any(s.fun and not s.between for s in screens):
                 extras.append(PixelArtScreen.from_config(self.cfg, fun_times_only=True))
         except Exception as exc:
             self.build_errors.append(f"fun/pixelart: {exc}")

@@ -120,7 +120,31 @@ def update(mine, example, seen: set[str], first_run: bool) -> list[str]:
             mine["screens"].append(new)
         seen.add(name)
         changes.append(f"added screen {name}" + (" (turned off)" if new.get("enabled") is False else ""))
+    _breaks_switch(mine, changes)
     return changes
+
+
+def _breaks_switch(mine, changes: list[str]) -> None:
+    """The older [pixelart] between_screens switch becomes the Pixel art between screens
+    screen (fun/breaks), keeping its seconds and spacing."""
+    p = mine.get("pixelart")
+    if p is None or not p.get("between_screens"):
+        return
+    screens = mine.get("screens")
+    entry = next((s for s in screens or [] if str(s.get("name", "")) == "fun/breaks"), None)
+    if entry is not None:
+        entry["enabled"] = True
+    elif screens is None:
+        mine["screens"] = settings.table_list([{"name": "fun/breaks", "enabled": True}])
+    else:
+        screens.append({"name": "fun/breaks", "enabled": True})
+    b = mine.get("breaks")
+    if b is not None:
+        for old, key in (("between_seconds", "seconds"), ("between_every", "every")):
+            if old in p:
+                settings.put(b, key, int(p[old]))
+    settings.put(p, "between_screens", False)
+    changes.append('the pixel art between screens is now its own screen, "fun/breaks" (turned on)')
 
 
 def main(argv: list[str]) -> int:

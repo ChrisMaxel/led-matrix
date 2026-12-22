@@ -64,6 +64,7 @@ class PixelArtScreen(AnimatedScreen):
     fun = True
     fps = 30.0
     lead_in = lead_out = LEAD
+    breaks = False          # True = Pixel art between screens (fun/breaks)
 
     def __init__(self, chosen: list[str], seconds: float = 20.0, per_turn: int = 1, shuffle: bool = True,
                  options: dict | None = None, gif_names: list[str] | None = None, tile_gifs: bool = True,
@@ -137,6 +138,20 @@ class PixelArtScreen(AnimatedScreen):
             screen.between_every = max(1, int(p.get("between_every", 1)))
         if only:
             screen.name = only
+        return screen
+
+    @classmethod
+    def breaks_from_config(cls, cfg: dict) -> "PixelArtScreen":
+        """Pixel art between screens (fun/breaks): a short scene between the other screens,
+        a different one each time, from its own list under [breaks]."""
+        b = cfg.get("breaks", {})
+        screen = cls.from_config(cfg, between=True)
+        screen.chosen = [k for k in ANIMATION_KEYS if b.get(k, k not in DEFAULT_OFF)] or ["aquarium"]
+        screen.seconds = max(3.0, float(b.get("seconds", 8)))
+        screen.length = screen.seconds
+        screen.between_every = max(1, int(b.get("every", 1)))
+        screen.breaks = True
+        screen._set_refresh()
         return screen
 
     # -- data (the weather, GIFs) ------------------------------------------------------

@@ -65,6 +65,16 @@ def _pixelart_fields() -> list[dict]:
     return out
 
 
+def _breaks_fields() -> list[dict]:
+    """Pixel art between screens: how long, how often, and a tick for each animation."""
+    from ..screens.fun.pixelart import ANIMATION_KEYS, DEFAULT_OFF, TITLES
+
+    return [f("seconds", "Seconds each one plays", "int", 8, min=3, max=120),
+            f("every", "Comes on after every how many screens", "int", 1, min=1, max=20)] + \
+           [f(k, TITLES[k] + (" (from the Pixel art mix's GIF links)" if k == "gifs" else ""), "bool",
+              k not in DEFAULT_OFF) for k in ANIMATION_KEYS]
+
+
 ART_NOTES = {
     "aquarium": "Fish, a shark, a submarine and treasure, with bubbles before and after.",
     "fire": "A crackling fireplace.",
@@ -206,15 +216,13 @@ SECTIONS: dict[str, list[dict]] = {
         f("per_turn", "Animations each time it comes around", "int", 1, min=1, max=12),
         f("order", "Order", "select", "shuffle", options=["shuffle", "in order"],
           labels={"shuffle": "Shuffled", "in order": "In the order above"}),
-        f("between_screens", "Also play a short one between screens", "bool", False),
-        f("between_seconds", "Seconds for the in-between animation", "int", 8, min=3, max=60),
-        f("between_every", "... between every how many screens", "int", 1, min=1, max=20),
         f("tile_gifs", "Repeat small GIFs across the panel", "bool", True),
         f("gif_links", "GIF links (one per line)", "lines", max=500, wide=True,
           help="Links to .gif files, or file names you put in assets/my-gifs/ (every GIF there plays anyway)."),
         f("fun_times", "Fun-only times: only the pixel art, the dog, the train and the race show", "times",
           help="For example weekend mornings. Leave empty to show everything all the time."),
     ],
+    "breaks": _breaks_fields(),
     "race": [
         f("animal", "Racers", "select", "horses", options=["horses", "ducks", "both"],
           labels={"horses": "Horses", "ducks": "Rubber ducks", "both": "Take turns"}),
@@ -365,7 +373,12 @@ SCREENS: dict[str, dict] = {
     "pixelart": {"title": "Pixel art mix", "section": "pixelart",
                  "note": "Takes turns through the animations you tick; the ticker stops while one plays. Each "
                          "is also a screen of its own (Add screen › Pixel art), with its own settings: the "
-                         "weather it shows, the time of day, the stadium's colors."},
+                         "weather it shows, the time of day, the stadium's colors. For short ones between "
+                         "the other screens, add Pixel art between screens."},
+    "breaks": {"title": "Pixel art between screens", "section": "breaks",
+               "note": "A short pixel-art scene between the other screens, a different one each time: tick "
+                       "the ones it picks from. Set its days and times under When it shows (for example "
+                       "weekend mornings). The weather scenes use the look set on their own screens."},
     "race": {"title": "Horse race", "section": "race",
              "note": "Pick a color before the start; a random winner every time. Start one now from the Play page."},
     "pet": {"title": "Dog", "section": "pet",

@@ -207,6 +207,10 @@ name = "fun/pixelart"
 enabled = true
 
 [[screens]]
+name = "fun/breaks"
+enabled = false
+
+[[screens]]
 name = "fun/race"
 enabled = false
 
@@ -402,14 +406,45 @@ gifs_seconds = 0
 seconds = 20                # how long each animation plays
 per_turn = 1                # how many play in a row each time it comes around
 order = "shuffle"           # "shuffle" or "in order"
-between_screens = false     # true = also a short animation between screens
-between_seconds = 8
-between_every = 1           # ... after every this many screens
 tile_gifs = true
 gif_links = []
 # Fun-only times: only the pixel art, the dog, the train and the race show, e.g.
 # fun_times = [{days = "weekends", start = "08:00", end = "11:00"}]
 fun_times = []
+
+# FUN: PIXEL ART BETWEEN SCREENS ("fun/breaks"): a short pixel-art scene between the
+# other screens, a different one each time, picked from the ones ticked here. Its days
+# and times: on its [[screens]] entry (e.g. times = ["08:00-11:00"] with days = "weekends").
+[breaks]
+seconds = 8                 # how long each one plays
+every = 1                   # comes on after every this many screens
+aquarium = true
+fire = true
+life = true
+code = true
+lava = true
+city = true
+mountains = true
+beach = true
+desert = true
+winter = true
+aurora = true
+synthwave = true
+farm = true
+lake = true
+garden = true
+campfire = true
+roadtrip = true
+window = true
+stadium = true
+lighthouse = true
+fireworks = true
+deepsea = true
+runner = true
+space = true
+aliens = true
+bounce = true
+gifs = false
 
 # FUN: THE DOG comes by between screens and does a trick (ball, frisbee, squirrel, a
 # snack at mealtimes, the newspaper in the morning, asleep at night). Pick its next
