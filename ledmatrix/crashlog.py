@@ -59,14 +59,22 @@ def _indent(text: str) -> str:
 
 
 def _version() -> str:
+    """The commit the code on disk is at. Read from the .git folder itself: git refuses a
+    folder owned by another user, and on the Pi the ticker runs as root."""
     try:
-        import subprocess
-
-        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                             text=True, timeout=5)
-        return out.stdout.strip() or "unknown"
+        git = ROOT / ".git"
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not head.startswith("ref: "):
+            return head[:7]                       # a detached checkout
+        ref = head[5:]
+        if (git / ref).exists():
+            return (git / ref).read_text(encoding="utf-8").strip()[:7]
+        for line in (git / "packed-refs").read_text(encoding="utf-8").splitlines():
+            if line.endswith(" " + ref):
+                return line[:7]
     except (OSError, ValueError):
-        return "unknown"
+        pass
+    return "unknown"
 
 
 def start() -> None:
