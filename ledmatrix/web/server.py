@@ -302,15 +302,18 @@ def clean_screens(items) -> list[dict]:
 def clean_display(b) -> tuple[dict, int, list[dict]]:
     if not isinstance(b, dict):
         raise BadRequest("display: expected an object")
-    values = {
-        "display": b.get("display") if b.get("display") in ("terminal", "rgbmatrix") else "terminal",
-        "terminal_style": b.get("terminal_style") if b.get("terminal_style") in ("block", "led") else "block",
-        "panels": _number(b.get("panels"), 1, 16, "panels"),
-        "fps": _number(b.get("fps"), 10, 120, "fps"),
-        "speed": _number(b.get("speed"), 1, 200, "speed"),
-        "gap": _number(b.get("gap"), 0, 256, "gap"),
-        "boot_screen": bool(b.get("boot_screen", True)),
+    # Only what the page sends: the page shows just the speed and the gap, and the rest of
+    # [display] (the panels, the simulator, the start-up logo) stays as config.toml has it.
+    checks = {
+        "display": lambda v: v if v in ("terminal", "rgbmatrix") else "terminal",
+        "terminal_style": lambda v: v if v in ("block", "led") else "block",
+        "panels": lambda v: _number(v, 1, 16, "panels"),
+        "fps": lambda v: _number(v, 10, 120, "fps"),
+        "speed": lambda v: _number(v, 1, 200, "speed"),
+        "gap": lambda v: _number(v, 0, 256, "gap"),
+        "boot_screen": bool,
     }
+    values = {k: check(b[k]) for k, check in checks.items() if k in b}
     return values, _number(b.get("brightness"), 1, 100, "brightness"), clean_dim(b.get("dim_schedule") or [])
 
 

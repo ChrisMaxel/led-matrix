@@ -59,11 +59,14 @@ on your home network (the status screen shows the exact address). From there you
   calendars, college games, pixel-art animations, and so on
 - dim the panel with a slider (it changes right away), and set times to dim it or
   turn it off, like overnight
-- change the panel settings, the start-up screen and the Pi's panel hardware
+- change the scroll speed and the gap between screens
 - set the page's password and port, and whether the Wi-Fi setup network may start
-- edit config.toml directly if you like (it's checked before saving); every setting
-  in it also has a place on the page
+- edit config.toml directly if you like (it's checked before saving): the number of
+  panels, the start-up screen and the Pi's panel hardware are set only there
 - watch a live preview of the panel, flash a test alert, and restart the app
+
+Each section folds up like a section of config.toml (click its heading); the page
+opens with only Screens open. Clicking the status badge at the top opens Status.
 
 Changes collect in a **Save changes** bar at the bottom (Ctrl+S works too). The page
 follows config.toml: save the file in VS Code and the page updates within two seconds.
@@ -71,8 +74,8 @@ If you have unsaved changes on the page when that happens, it says so instead of
 throwing them away.
 
 Only devices on your home network can open it; requests from anywhere else, or
-from other websites, are refused. To also require a password, set one on the Web page
-card, or `pin` under `[web]` (any text, e.g. `pin = "pick-something"`).
+from other websites, are refused. To also require a password, set one in the Web page
+section, or `pin` under `[web]` (any text, e.g. `pin = "pick-something"`).
 
 ## Start-up screen
 
@@ -85,7 +88,7 @@ to 45 seconds in all). When it's done it shows the web page's address for a few
 seconds and the ticker starts. If there's no Wi-Fi it hands over to
 the Wi-Fi setup steps (below). It's never fully dark, even during an "off" dim time,
 so whoever plugs it in can see it working. Turn it off with `boot_screen = false`
-under `[display]`, or on the Display card. Code: `ledmatrix/boot.py`.
+under `[display]` in config.toml. Code: `ledmatrix/boot.py`.
 
 ## Wi-Fi (Raspberry Pi)
 
@@ -135,7 +138,7 @@ times = [
 Outside its times a screen takes no space and doesn't fetch any data (saving API
 requests). A commute screen, say, can show only on weekday mornings.
 
-**Dimming:** the web page's **Brightness** card has a slider for the normal
+**Dimming:** the web page's **Display** section has a slider for the normal
 brightness (`brightness` under `[hardware]`) and a list of times to dim the panel or
 turn it off. In config.toml they're under `[display]`:
 
@@ -149,7 +152,7 @@ dim_schedule = [
 `brightness` is 1–100, or 0 for off; `days` works as above. When two times overlap,
 the darker one wins, and a dim time never makes the panel brighter than normal. Older
 config files with `night_start`, `night_end` and `night_brightness` still work; saving
-the Brightness card turns them into a `dim_schedule`.
+from the Display section turns them into a `dim_schedule`.
 
 ## Live games and alerts
 

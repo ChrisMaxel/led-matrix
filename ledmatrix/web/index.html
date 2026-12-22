@@ -30,6 +30,12 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 12px; align-items: start; }
   .field.wide { grid-column: 1 / -1; }
+  .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 14px; margin-top: 8px; }
+  .pick { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+  .pick label { display: flex; align-items: center; gap: 8px; flex: 1; margin: 0; color: var(--text); font-size: 14px; cursor: pointer; }
+  .pick input[type=number] { width: 68px; flex: 0 0 auto; padding: 4px 6px; }
+  .pick.off label { color: var(--dim); }
+  .pick.off input[type=number] { opacity: .45; }
   .stat { background: #14161b; border-radius: 8px; padding: 8px 10px; }
   .stat b { display: block; font-size: 16px; }
   label { display: block; font-size: 13px; color: var(--dim); margin: 8px 0 3px; }
@@ -79,6 +85,20 @@
            border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; display: none; max-width: 90vw; }
   #toast.bad { border-color: var(--bad); color: var(--bad); }
   details summary { cursor: pointer; }
+  /* Each card folds up like a section of config.toml: click its heading to open or close it. */
+  details.sec { padding: 0; }
+  details.sec > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 13px 14px;
+                          border-radius: 12px; user-select: none; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary::before { content: ""; flex: 0 0 auto; border-left: 7px solid var(--dim);
+                                  border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+                                  transition: transform .15s; }
+  details.sec[open] > summary::before { transform: rotate(90deg); }
+  details.sec > summary h2 { margin: 0; }
+  details.sec > summary:hover h2, details.sec > summary:hover::before { color: var(--accent); border-left-color: var(--accent); }
+  details.sec > summary:focus-visible { outline: 2px solid #2b6cb0; }
+  details.sec > .body { padding: 0 14px 14px 31px; }
+  @media (max-width: 520px) { details.sec > .body { padding-left: 14px; } }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; }
   .dimmer { display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; }
@@ -113,17 +133,16 @@
 
   <div id="notices"></div>
 
-  <section class="card">
-    <h2>On the panel now</h2>
-    <canvas id="preview" width="128" height="32"></canvas>
-    <div class="actions">
-      <button onclick="testAlert()">Test alert</button>
-      <button class="danger" onclick="restart()">Restart app</button>
+  <details class="card sec" id="display-card">
+    <summary><h2>Display</h2></summary>
+    <div class="body">
+    <div class="row end">
+      <div><label for="d-speed">Scroll speed (pixels/sec)</label><input id="d-speed" type="number" min="1" max="200"></div>
+      <div><label for="d-gap">Gap between screens (pixels)</label><input id="d-gap" type="number" min="0" max="256"></div>
     </div>
-  </section>
-
-  <section class="card" id="brightness-card">
-    <h2>Brightness</h2>
+    <p class="muted small">A screen can have its own speed (open it under Screens). The panels, the start-up
+      logo and the LED hardware are set in config.toml.</p>
+    <div class="block-label" style="margin-top:16px">Brightness</div>
     <div class="dimmer">
       <span class="sun" aria-hidden="true">☼</span>
       <input id="bright" type="range" min="1" max="100" step="1" aria-label="Brightness, 1 to 100">
@@ -139,22 +158,12 @@
     </div>
     <p class="muted small">The slider changes the panel right away. Dim times are saved with the Save button.
       When two overlap, the darker one wins. An Until earlier than From runs past midnight.</p>
-  </section>
+    </div>
+  </details>
 
-  <section class="card">
-    <h2>Status</h2>
-    <div id="status" class="grid"></div>
-    <div id="problem" class="muted small" hidden style="margin-top:8px"></div>
-    <div id="screen-health"></div>
-    <details id="logbox" style="margin-top:10px" ontoggle="if (this.open) loadLog()">
-      <summary class="muted">Error log (crashes and errors, newest at the bottom)</summary>
-      <pre id="log" style="max-height:340px;overflow:auto;white-space:pre-wrap;font-size:12px"></pre>
-      <button class="small" onclick="loadLog()">Refresh</button>
-    </details>
-  </section>
-
-  <section class="card" id="wifi-card" hidden>
-    <h2>Wi-Fi</h2>
+  <details class="card sec" id="wifi-card" hidden>
+    <summary><h2>Wi-Fi</h2></summary>
+    <div class="body">
     <div id="wifi-status"></div>
     <div id="wifi-join" hidden>
       <div class="block-label" style="margin-top:12px">Networks nearby</div>
@@ -175,60 +184,67 @@
     </div>
     <div id="wifi-saved"></div>
     <div id="wifi-settings"></div>
-  </section>
+    </div>
+  </details>
 
-  <section class="card">
-    <h2>Screens</h2>
-    <p class="muted">Tick a screen to show it and use the arrows to put them in order. Open one to choose when
+  <details class="card sec" id="screens-card" open>
+    <summary><h2>Screens</h2></summary>
+    <div class="body">
+    <p class="muted" style="margin-top:0">Tick a screen to show it and use the arrows to put them in order. Open one to choose when
       it shows and change its settings. A screen outside its times takes no space and uses no data.</p>
     <div id="screens"></div>
     <div class="row add-row">
       <select id="add-screen"></select>
       <button class="auto" onclick="addScreen()">Add screen</button>
     </div>
-  </section>
-
-  <section class="card">
-    <h2>Display</h2>
-    <div class="row">
-      <div><label for="d-display">Output</label><select id="d-display">
-        <option value="rgbmatrix">LED panels (Raspberry Pi)</option><option value="terminal">Terminal simulator</option></select></div>
-      <div><label for="d-terminal_style">Simulator look</label><select id="d-terminal_style">
-        <option value="block">Squares</option><option value="led">Round dots</option></select></div>
-      <div><label for="d-panels">Panels (64×32 each)</label><input id="d-panels" type="number" min="1" max="16"></div>
     </div>
-    <div class="row">
-      <div><label for="d-speed">Scroll speed (pixels/sec)</label><input id="d-speed" type="number" min="1" max="200"></div>
-      <div><label for="d-gap">Gap between screens (pixels)</label><input id="d-gap" type="number" min="0" max="256"></div>
-      <div><label for="d-fps">Frames per second</label><input id="d-fps" type="number" min="10" max="120"></div>
-    </div>
-    <label class="check"><input type="checkbox" id="d-boot_screen"> Show the LED MATRIX logo and a loading bar when it starts</label>
-    <details style="margin-top:12px">
-      <summary class="muted">LED panel hardware (Raspberry Pi)</summary>
-      <div id="hardware" class="grid2"></div>
-    </details>
-    <p class="muted">Output, simulator look, panels, frames per second and the panel hardware apply after a
-      restart. Brightness and dimming are on the Brightness card.</p>
-  </section>
+  </details>
 
-  <section class="card">
-    <h2>Web page</h2>
+  <details class="card sec" id="preview-card">
+    <summary><h2>On the panel now</h2></summary>
+    <div class="body">
+    <canvas id="preview" width="128" height="32"></canvas>
+    <div class="actions">
+      <button onclick="testAlert()">Test alert</button>
+      <button class="danger" onclick="restart()">Restart app</button>
+    </div>
+    </div>
+  </details>
+
+  <details class="card sec">
+    <summary><h2>Web page</h2></summary>
+    <div class="body">
     <div id="web-settings" class="grid2"></div>
-  </section>
+    </div>
+  </details>
 
-  <section class="card">
-    <details id="advanced">
-      <summary><h2 style="display:inline">config.toml</h2></summary>
-      <p class="muted">The whole settings file, for anything not above. It's checked before saving, so a typo
-        can't break the display, and it updates by itself when the file is saved anywhere else.</p>
-      <div id="editor-note"></div>
-      <textarea id="config" spellcheck="false"></textarea>
-      <div class="actions">
-        <button id="editor-revert" hidden onclick="loadEditor()">Undo my edits here</button>
-        <button class="primary" onclick="saveConfig()">Save config.toml</button>
-      </div>
+  <details class="card sec" id="advanced">
+    <summary><h2>config.toml</h2></summary>
+    <div class="body">
+    <p class="muted" style="margin-top:0">The whole settings file, for anything not above. It's checked before saving, so a typo
+      can't break the display, and it updates by itself when the file is saved anywhere else.</p>
+    <div id="editor-note"></div>
+    <textarea id="config" spellcheck="false"></textarea>
+    <div class="actions">
+      <button id="editor-revert" hidden onclick="loadEditor()">Undo my edits here</button>
+      <button class="primary" onclick="saveConfig()">Save config.toml</button>
+    </div>
+    </div>
+  </details>
+
+  <details class="card sec" id="status-card">
+    <summary><h2>Status</h2></summary>
+    <div class="body">
+    <div id="status" class="grid"></div>
+    <div id="problem" class="muted small" hidden style="margin-top:8px"></div>
+    <div id="screen-health"></div>
+    <details id="logbox" style="margin-top:10px" ontoggle="if (this.open) loadLog()">
+      <summary class="muted">Error log (crashes and errors, newest at the bottom)</summary>
+      <pre id="log" style="max-height:340px;overflow:auto;white-space:pre-wrap;font-size:12px"></pre>
+      <button class="small" onclick="loadLog()">Refresh</button>
     </details>
-  </section>
+    </div>
+  </details>
 </main>
 
 <div id="savebar" hidden>
@@ -242,7 +258,7 @@
 const $ = (id) => document.getElementById(id);
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const DAY_MODES = { daily: "Every day", weekdays: "Weekdays", weekends: "Weekends", custom: "Pick days" };
-const DISPLAY_KEYS = ["display", "terminal_style", "panels", "speed", "gap", "fps"];
+const DISPLAY_KEYS = ["speed", "gap"];      // the rest of [display] is kept as it is in config.toml
 
 let S = null;              // what the device sent: settings, schema, status
 let M = null;              // the settings being edited (a copy of S's)
@@ -583,7 +599,12 @@ function screenSettings(e) {
   const plain = schema.filter(fd => fd.kind !== "list" && !fd.shared);
   const shared = schema.filter(fd => fd.kind !== "list" && fd.shared);
   const listFd = listFieldOf(section);
-  if (plain.length) out.push(block("Settings", h("div", { class: "grid2" }, plain.map(field))));
+  // Animations to pick from (pixel art): a compact list, each tick with its seconds beside it.
+  const picks = info.fields ? [] : plain.filter(fd => fd.pick);
+  const inline = new Set(picks.map(fd => fd.seconds_key).filter(Boolean));
+  const rest = plain.filter(fd => !picks.includes(fd) && !inline.has(fd.key));
+  if (picks.length) out.push(pickList(picks, values, section, changed));
+  if (rest.length) out.push(block("Settings", h("div", { class: "grid2" }, rest.map(field))));
   if (listFd) {
     if (e._item) {
       out.push(block("This " + listFd.noun, itemEditor(listFd, e._item, section, {
@@ -600,6 +621,44 @@ function screenSettings(e) {
       h("div", { class: "grid2" }, shared.map(field))));
   }
   return out;
+}
+
+// The pixel-art ticks: name and tick, and (for the mix) its own seconds in a small box beside it.
+function pickList(picks, values, section, changed) {
+  const isOn = (fd) => !!(values[fd.key] ?? fd.default);
+  const rows = picks.map(fd => {
+    const id = "f" + (++uid), bind = `${section}.${fd.key}`;
+    const tick = h("input", { type: "checkbox", id, dataset: { bind }, checked: isOn(fd), onchange: ev => {
+      values[fd.key] = ev.target.checked; row.classList.toggle("off", !ev.target.checked);
+      changed(); syncBound(bind, ev.target, ev.target.checked); } });
+    let secs = null;
+    if (fd.seconds_key) {
+      const sb = `${section}.${fd.seconds_key}`, v = values[fd.seconds_key];
+      secs = h("input", { type: "number", min: 0, max: 3600, step: 1, value: v ? v : "", placeholder: "sec",
+        title: "Seconds it plays (blank = the usual)", "aria-label": `${fd.label}: seconds`, dataset: { bind: sb },
+        oninput: ev => { const n = ev.target.value === "" ? 0 : Number(ev.target.value);
+          values[fd.seconds_key] = n; changed(); syncBound(sb, ev.target, n); } });
+    }
+    const row = h("div", { class: "pick" + (isOn(fd) ? "" : " off") },
+      h("label", { for: id }, tick, h("span", {}, fd.label)), secs);
+    return row;
+  });
+  const setAll = (on) => {
+    for (const fd of picks) values[fd.key] = on;
+    changed();
+    for (const r of rows) {
+      const cb = r.querySelector("input[type=checkbox]");
+      cb.checked = on; r.classList.toggle("off", !on); syncBound(cb.dataset.bind, cb, on);
+    }
+  };
+  return block("Animations",
+    h("div", { class: "row", style: "gap:8px;margin-top:6px;align-items:center" },
+      h("button", { class: "small auto", onclick: () => setAll(true) }, "Tick all"),
+      h("button", { class: "small auto", onclick: () => setAll(false) }, "Untick all"),
+      picks.some(fd => fd.seconds_key)
+        ? h("span", { class: "muted small" }, "The box beside each: seconds it plays (blank = the usual, under Settings).")
+        : null),
+    h("div", { class: "picks" }, rows));
 }
 
 function newItem(listFd, items) {
@@ -670,7 +729,7 @@ function fieldInput(fd, obj, onChange, bind) {
   const value = obj[fd.key] ?? fd.default;
   const set = (v, el) => { obj[fd.key] = v; onChange(); if (bind) syncBound(bind, el, v); };
   const common = { id, dataset: bind ? { bind } : undefined };
-  const wide = fd.wide || fd.kind === "tickers" || (fd.max || 0) >= 200;
+  const wide = fd.wide || fd.kind === "tickers" || (["text", "secret"].includes(fd.kind) && (fd.max || 0) >= 200);
   const wrap = (...input) => h("div", { class: "field" + (wide ? " wide" : "") },
     h("label", { for: id }, fd.label), ...input, fd.help ? h("div", { class: "muted small" }, fd.help) : null);
   switch (fd.kind) {
@@ -827,14 +886,15 @@ function locationField(item, onPicked) {
     h("div", { class: "row nowrap" }, q, h("button", { class: "small auto", onclick: find }, "Find")), results, where);
 }
 
+// The Add screen list: each category's screens in A-Z order. A screen can show under another
+// category (info.group: the Pixel art mix under Pixel art) and go first there (info.first).
 function renderAdd() {
   const used = new Set(M.screens.map(entryName));
-  const groups = new Map();
+  const catOf = (name) => name.slice(0, name.lastIndexOf("/"));
+  const groups = new Map(S.catalog.map(name => [catOf(name), []]));
   for (const name of S.catalog) {
-    const cat = name.slice(0, name.lastIndexOf("/")), short = shortOf(name), info = S.screen_info[short] || {};
-    const title = info.title || short;
-    if (!groups.has(cat)) groups.set(cat, []);
-    const opts = groups.get(cat);
+    const short = shortOf(name), info = S.screen_info[short] || {};
+    const title = info.title || short, opts = [];
     if (info.items) {
       const noun = nounOf(info);
       for (const it of itemsFor(info)) {
@@ -843,11 +903,18 @@ function renderAdd() {
       }
       opts.push(["new:" + name, `${title}: a new ${noun}…`]);
       if (!used.has(name)) opts.push([name, `${title}: every ${noun}, one after another`]);
-    } else if (!used.has(name)) opts.push([name, title]);
+    } else if (!used.has(name)) opts.push([name, info.add_label || title]);
+    const cat = info.group || catOf(name);
+    if (!groups.has(cat)) groups.set(cat, []);
+    groups.get(cat).push({ title, first: info.first ?? 99, opts });
   }
   const groupName = (cat) => ({ art: "Pixel art" })[cat] || cat.split("/").map(cap).join(" › ");
   $("add-screen").replaceChildren(h("option", { value: "" }, "Pick a screen to add…"),
-    ...[...groups].filter(([, o]) => o.length).map(([cat, opts]) =>
+    ...[...groups].map(([cat, screens]) => [cat, screens
+      .sort((a, b) => a.first - b.first || a.title.localeCompare(b.title))
+      .flatMap(s => s.opts)])
+    .filter(([, opts]) => opts.length)
+    .map(([cat, opts]) =>
       h("optgroup", { label: groupName(cat) }, opts.map(([v, l]) => h("option", { value: v }, l)))));
 }
 
@@ -870,16 +937,12 @@ function addScreen() {
 // ---- display --------------------------------------------------------------------
 function renderDisplay() {
   for (const k of DISPLAY_KEYS) $("d-" + k).value = M.display[k] ?? "";
-  $("d-boot_screen").checked = M.display.boot_screen !== false;
-  $("hardware").replaceChildren(...S.schema.hardware.map(fd =>
-    fieldInput(fd, M.sections.hardware, () => touchSection("hardware"))));
   $("web-settings").replaceChildren(...S.schema.web.map(fd =>
     fieldInput(fd, M.sections.web, () => touchSection("web"))));
   $("wifi-settings").replaceChildren(h("div", { class: "block-label", style: "margin-top:16px" }, "Setup network"),
     ...S.schema.wifi.map(fd => fieldInput(fd, M.sections.wifi, () => touchSection("wifi"))));
 }
 for (const k of DISPLAY_KEYS) $("d-" + k).addEventListener("input", (ev) => { M.display[k] = ev.target.value; touch("display"); });
-$("d-boot_screen").addEventListener("change", (ev) => { M.display.boot_screen = ev.target.checked; touch("display"); });
 
 // ---- brightness: the dimmer slider and the dim times ------------------------------------
 // The slider saves on its own as it moves (one change at a time, always the latest).
@@ -1051,7 +1114,7 @@ function renderWifi() {
       `(within 10 to 90 seconds, sooner when none is nearby), it starts its own Wi-Fi network, ${w.setup_ssid}, and ` +
       `the panel shows the steps: join that from a phone and open http://${w.setup_address}:${location.port || 80} to pick a network.`));
 
-  if (w.mode === "setup" && !wifiScrolled) { wifiScrolled = true; $("wifi-card").scrollIntoView({ block: "start" }); }
+  if (w.mode === "setup" && !wifiScrolled) { wifiScrolled = true; openSection("wifi-card"); }
 }
 
 function pickWifi(n) {
@@ -1082,7 +1145,7 @@ async function joinWifi() {
     p(wasSetup ? `If the password was wrong, ${W.setup_ssid} comes back within about a minute. Join it again, ` +
                  `open http://${W.setup_address}:${port} and try again.`
                : `If it doesn't work, the ticker goes back to the network it was on, or starts ${W.setup_ssid}.`)));
-  $("wifi-card").scrollIntoView({ block: "start" });
+  openSection("wifi-card");
 }
 
 async function forgetWifi(s) {
@@ -1118,8 +1181,22 @@ document.addEventListener("keydown", (ev) => {   // Ctrl+S / Cmd+S saves
 });
 window.addEventListener("beforeunload", (ev) => { if (dirty.size || editor.dirty) { ev.preventDefault(); ev.returnValue = ""; } });
 
+// Open a folded-up section and bring it into view.
+function openSection(id) {
+  const sec = $(id);
+  sec.open = true;
+  sec.scrollIntoView({ block: "start" });
+}
+$("overall").style.cursor = "pointer";
+$("overall").title = "Show the status";
+$("overall").addEventListener("click", () => openSection("status-card"));
+
 // ---- live preview ------------------------------------------------------------------
+// Only fetched while its section is open, so a closed page costs the Pi nothing.
 async function preview() {
+  clearTimeout(preview.timer);
+  if (preview.busy || !$("preview-card").open) return;    // opening the section starts it again
+  preview.busy = true;
   try {
     if (!document.hidden) {
       const f = await api("/api/frame");
@@ -1136,8 +1213,10 @@ async function preview() {
       }
     }
   } catch {}
-  setTimeout(preview, 250);
+  preview.busy = false;
+  preview.timer = setTimeout(preview, 250);
 }
+$("preview-card").addEventListener("toggle", () => { if ($("preview-card").open) preview(); });
 
 load().then(() => loadWifi()); preview(); poll();
 setInterval(() => { if (S && !document.hidden) refreshStatus(); }, 10000);

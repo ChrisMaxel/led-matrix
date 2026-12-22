@@ -45,17 +45,13 @@ def _pixelart_fields() -> list[dict]:
     from ..screens.fun.pixelart import ANIMATION_KEYS, DEFAULT_OFF, TITLES, WEATHER
     from ..screens.fun.sky import LOOKS, TIMES
 
+    # pick: a tick in the page's compact list of animations, with its seconds box beside it.
     out = []
     for k in ANIMATION_KEYS:
         title = TITLES[k]
-        out.append(f(k, title + (" (below)" if k == "gifs" else ""), "bool", k not in DEFAULT_OFF))
-        out.append(f(f"{k}_seconds", f"{title}: seconds (0 = the usual)", "int", 0, min=0, max=3600))
-        if k == "city":
-            out.append(f("city_style", "City skyline's look", "select", "any",
-                         options=["any", "neon", "retro", "sunset", "rain"],
-                         labels={"any": "A different one each time", "neon": "Neon (cyberpunk)",
-                                 "retro": "Retro night", "sunset": "Sunset", "rain": "Rainy night"}))
-            out.append(f("spacer_city", "", "spacer"))
+        out.append(f(k, title + (" (below)" if k == "gifs" else ""), "bool", k not in DEFAULT_OFF,
+                     pick=True, seconds_key=f"{k}_seconds"))
+        out.append(f(f"{k}_seconds", f"{title}: seconds (0 = the usual)", "int", 0, min=0, max=3600, inline=True))
         if k in WEATHER:
             out.append(f(f"{k}_look", "Weather", "select", "live", options=list(LOOKS), labels=LOOKS, own=True))
             out.append(f(f"{k}_time", "Time of day", "select", "live", options=list(TIMES), labels=TIMES, own=True))
@@ -71,8 +67,8 @@ def _breaks_fields() -> list[dict]:
 
     return [f("seconds", "Seconds each one plays", "int", 8, min=3, max=120),
             f("every", "Comes on after every how many screens", "int", 1, min=1, max=20)] + \
-           [f(k, TITLES[k] + (" (from the Pixel art mix's GIF links)" if k == "gifs" else ""), "bool",
-              k not in DEFAULT_OFF) for k in ANIMATION_KEYS]
+           [f(k, TITLES[k] + (" (the mix's GIF links)" if k == "gifs" else ""), "bool",
+              k not in DEFAULT_OFF, pick=True) for k in ANIMATION_KEYS]
 
 
 ART_NOTES = {
@@ -212,10 +208,14 @@ SECTIONS: dict[str, list[dict]] = {
     ],
     # -- fun ----------------------------------------------------------------------------
     "pixelart": _pixelart_fields() + [
-        f("seconds", "Seconds for each animation (the usual)", "int", 20, min=5, max=3600),
+        f("seconds", "Seconds each one plays (the usual)", "int", 20, min=5, max=3600),
         f("per_turn", "Animations each time it comes around", "int", 1, min=1, max=12),
         f("order", "Order", "select", "shuffle", options=["shuffle", "in order"],
           labels={"shuffle": "Shuffled", "in order": "In the order above"}),
+        f("city_style", "City skyline's look", "select", "any",
+          options=["any", "neon", "retro", "sunset", "rain"],
+          labels={"any": "A different one each time", "neon": "Neon (cyberpunk)",
+                  "retro": "Retro night", "sunset": "Sunset", "rain": "Rainy night"}),
         f("tile_gifs", "Repeat small GIFs across the panel", "bool", True),
         f("gif_links", "GIF links (one per line)", "lines", max=500, wide=True,
           help="Links to .gif files, or file names you put in assets/my-gifs/ (every GIF there plays anyway)."),
@@ -370,12 +370,14 @@ SCREENS: dict[str, dict] = {
     "most-active": {"title": "Most active stocks", "section": "movers", "note": "Today's most traded US stocks."},
     "market-cap": {"title": "Biggest companies", "section": "movers", "note": "The largest US companies by market value."},
     "crypto": {"title": "Crypto", "section": "crypto", "note": "Prices, 24-hour change and 7-day charts (CoinGecko)."},
-    "pixelart": {"title": "Pixel art mix", "section": "pixelart",
+    # In Add screen, these two go first under Pixel art (group, first).
+    "pixelart": {"title": "Pixel art mix", "section": "pixelart", "group": "art", "first": 0,
+                 "add_label": "Pixel art mix: all of them, taking turns",
                  "note": "Takes turns through the animations you tick; the ticker stops while one plays. Each "
                          "is also a screen of its own (Add screen › Pixel art), with its own settings: the "
                          "weather it shows, the time of day, the stadium's colors. For short ones between "
                          "the other screens, add Pixel art between screens."},
-    "breaks": {"title": "Pixel art between screens", "section": "breaks",
+    "breaks": {"title": "Pixel art between screens", "section": "breaks", "group": "art", "first": 1,
                "note": "A short pixel-art scene between the other screens, a different one each time: tick "
                        "the ones it picks from. Set its days and times under When it shows (for example "
                        "weekend mornings). The weather scenes use the look set on their own screens."},
