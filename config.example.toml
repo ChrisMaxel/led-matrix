@@ -326,11 +326,20 @@ version = "NIV"         # translation for the backup source (BibleGateway)
 # icon = "book"         # an icon instead of the built-in logo (a PNG name or an emoji word)
 
 # ---------------------------------------------------------------------------
-# FUN: PIXEL ART (animations; a matching strip scrolls in before each one and out
-# after it, and the ticker stops while it plays)
-# Tick the ones you like (true = in the rotation); <name>_seconds = how long that one
-# plays (0 = seconds, below). Your own GIFs: put .gif files in assets/my-gifs/ (never
-# uploaded) or list links in gif_links, and set gifs = true.
+# FUN: PIXEL ART (animations and scenes; each scrolls in, the ticker stops while it
+# plays, and it scrolls out)
+# Each one is a screen of its own: add "art/farm", "art/city"... to [[screens]] (or on
+# the web page: Add screen > Pixel art). The Pixel art mix ("fun/pixelart") takes
+# turns through the ones ticked here (true = in the mix).
+# <name>_seconds = how long that one plays (0 = seconds, below).
+# The farm, lake, garden, campfire, roadtrip, window, stadium and lighthouse follow
+# the real weather at the first weather city (rain, snow, fog, storms, the season, day
+# and night). To fix one's look instead (set on its own screen on the web page):
+#   farm_look = "live"    "live", "summer", "spring", "fall", "winter", "cloudy",
+#                         "rain", "snow", "storm" or "fog"
+#   farm_time = "live"    "live", "day", "sunset" or "night"
+# Your own GIFs: put .gif files in assets/my-gifs/ (never uploaded) or list links in
+# gif_links, and set gifs = true.
 # ---------------------------------------------------------------------------
 [pixelart]
 aquarium = true
@@ -358,6 +367,28 @@ aurora = true
 aurora_seconds = 0
 synthwave = true
 synthwave_seconds = 0
+farm = true
+farm_seconds = 0
+lake = true
+lake_seconds = 0
+garden = true
+garden_seconds = 0
+campfire = true
+campfire_seconds = 0
+roadtrip = true
+roadtrip_seconds = 0
+window = true
+window_seconds = 0
+stadium = true
+stadium_seconds = 0
+stadium_colors = "green-gold"   # home team: green-gold, blue-orange, red-gold, navy-silver,
+                                # purple-gold, black-orange, red-white or blue-silver
+lighthouse = true
+lighthouse_seconds = 0
+fireworks = true
+fireworks_seconds = 0
+deepsea = true
+deepsea_seconds = 0
 runner = true
 runner_seconds = 0
 space = true

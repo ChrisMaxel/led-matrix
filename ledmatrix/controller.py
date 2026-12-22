@@ -7,6 +7,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import sys
+import threading
 import time
 
 from . import config, settings, wifi
@@ -200,17 +201,26 @@ class Controller:
             return {"ok": True, "on": False}
         if animation != "all" and animation not in ANIMATION_KEYS:
             raise ValueError("unknown animation")
-        screen = PixelArtScreen.from_config(self.cfg)
+        screen = PixelArtScreen.from_config(self.cfg, only="" if animation == "all" else animation)
         screen.lead_in = screen.lead_out = 0
         screen.panel_width = self.display.width
         if animation != "all":
-            screen.chosen = [animation]
             screen.seconds = 1e9                      # the same one the whole time
+            screen.seconds_each = {}
         screen.per_turn = 10 ** 6                     # "all": keep taking turns
         screen.holding = True                         # its seconds count right away
+        if screen.refresh_interval > 0:               # the latest weather (and GIFs) for it
+            threading.Thread(target=self._quietly, args=(screen.update_data,), daemon=True).start()
         tk.spotlight_until = time.monotonic() + minutes * 60 if minutes else None
         tk.spotlight = screen
         return {"ok": True, "on": True}
+
+    @staticmethod
+    def _quietly(job) -> None:
+        try:
+            job()
+        except Exception:                             # the GIFs or the weather can wait
+            pass
 
     def spotlight_state(self) -> dict:
         tk = self.app.ticker

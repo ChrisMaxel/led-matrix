@@ -574,7 +574,10 @@ function screenSettings(e) {
   const info = infoOf(e), out = [];
   if (info.note) out.push(h("p", { class: "muted small note" }, info.note));
   if (!info.section) return out;
-  const section = info.section, schema = S.schema[section], values = M.sections[section];
+  const section = info.section, values = M.sections[section];
+  // A pixel-art scene shows just its own settings (in this order); the rest hide theirs ("own").
+  const schema = info.fields ? info.fields.map(k => S.schema[section].find(fd => fd.key === k)).filter(Boolean)
+                             : S.schema[section].filter(fd => !fd.own);
   const changed = () => touchSection(section);
   const field = (fd) => fieldInput(fd, values, changed, `${section}.${fd.key}`);
   const plain = schema.filter(fd => fd.kind !== "list" && !fd.shared);
@@ -842,9 +845,10 @@ function renderAdd() {
       if (!used.has(name)) opts.push([name, `${title}: every ${noun}, one after another`]);
     } else if (!used.has(name)) opts.push([name, title]);
   }
+  const groupName = (cat) => ({ art: "Pixel art" })[cat] || cat.split("/").map(cap).join(" › ");
   $("add-screen").replaceChildren(h("option", { value: "" }, "Pick a screen to add…"),
     ...[...groups].filter(([, o]) => o.length).map(([cat, opts]) =>
-      h("optgroup", { label: cat.split("/").map(cap).join(" › ") }, opts.map(([v, l]) => h("option", { value: v }, l)))));
+      h("optgroup", { label: groupName(cat) }, opts.map(([v, l]) => h("option", { value: v }, l)))));
 }
 
 function addScreen() {

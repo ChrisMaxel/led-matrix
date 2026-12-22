@@ -33,6 +33,93 @@ def f(key: str, label: str, kind: str = "text", default=None, **extra) -> dict:
 ICON_HELP = ("A built-in icon (car, house, briefcase...), a PNG in assets/icons or assets/my-icons, any word "
              "to find an emoji (pizza; ◀ ▶ step through the matches), or site:company.com for a website's icon.")
 
+# The football stadium's home colors (screens/fun/places.py TEAM_COLORS).
+STADIUM_COLORS = {"green-gold": "Green and gold", "blue-orange": "Blue and orange", "red-gold": "Red and gold",
+                  "navy-silver": "Navy and silver", "purple-gold": "Purple and gold",
+                  "black-orange": "Black and orange", "red-white": "Red and white", "blue-silver": "Blue and silver"}
+
+
+def _pixelart_fields() -> list[dict]:
+    """A tick and a time for every animation (the Pixel art mix), and each scene's own
+    settings (own=True: shown only on that scene's own screen, art/<name>)."""
+    from ..screens.fun.pixelart import ANIMATION_KEYS, DEFAULT_OFF, TITLES, WEATHER
+    from ..screens.fun.sky import LOOKS, TIMES
+
+    out = []
+    for k in ANIMATION_KEYS:
+        title = TITLES[k]
+        out.append(f(k, title + (" (below)" if k == "gifs" else ""), "bool", k not in DEFAULT_OFF))
+        out.append(f(f"{k}_seconds", f"{title}: seconds (0 = the usual)", "int", 0, min=0, max=3600))
+        if k == "city":
+            out.append(f("city_style", "City skyline's look", "select", "any",
+                         options=["any", "neon", "retro", "sunset", "rain"],
+                         labels={"any": "A different one each time", "neon": "Neon (cyberpunk)",
+                                 "retro": "Retro night", "sunset": "Sunset", "rain": "Rainy night"}))
+            out.append(f("spacer_city", "", "spacer"))
+        if k in WEATHER:
+            out.append(f(f"{k}_look", "Weather", "select", "live", options=list(LOOKS), labels=LOOKS, own=True))
+            out.append(f(f"{k}_time", "Time of day", "select", "live", options=list(TIMES), labels=TIMES, own=True))
+        if k == "stadium":
+            out.append(f("stadium_colors", "Home team's colors", "select", "green-gold",
+                         options=list(STADIUM_COLORS), labels=STADIUM_COLORS, own=True))
+    return out
+
+
+ART_NOTES = {
+    "aquarium": "Fish, a shark, a submarine and treasure, with bubbles before and after.",
+    "fire": "A crackling fireplace.",
+    "life": "Conway's Game of Life, in color.",
+    "code": "Green code raining down the panel.",
+    "lava": "A lava lamp's slow blobs.",
+    "city": "A city drifting by: windows coming on and off, traffic, the look you pick.",
+    "mountains": "Mountain ranges sliding past: by day, at sunset or under the stars (the real time).",
+    "beach": "The sun setting over the ocean, palms, a sailboat and gulls.",
+    "desert": "The desert at night: a huge moon, shooting stars, a tumbleweed.",
+    "winter": "A snowy village at night, chimneys smoking.",
+    "aurora": "The northern lights over a pine forest and a still lake.",
+    "synthwave": "An 80s sunset over a neon grid.",
+    "farm": "A red barn and silo, the farmhouse, a windmill turning with the wind, cows out in good "
+            "weather, a tractor in summer and fall.",
+    "lake": "A cabin on a lake: the trees mirrored in the water, a canoe and a loon in summer, frozen over "
+            "with an ice-fishing shack and a skater in a cold winter.",
+    "garden": "Tulips in spring, sunflowers and bees in summer, pumpkins in fall, a snowman in winter; "
+              "puddles in the rain, the sprinkler on a hot day.",
+    "campfire": "A crackling fire, two campers roasting marshmallows (in the tent when it rains), an owl, "
+                "shooting stars and fireflies.",
+    "roadtrip": "A station wagon on the highway: hills and telephone poles rushing past, a sign for home, "
+                "headlights after dark.",
+    "window": "Inside looking out: rain down the glass, frost when it's freezing, a sunbeam, a cat on the "
+              "sill, the lamp after dark, the real time on the clock.",
+    "stadium": "A packed stadium: the wave, camera flashes, the lights, a play on the field and fireworks "
+               "on a touchdown.",
+    "lighthouse": "A lighthouse on the rocks: waves breaking (bigger in the wind), a ship and gulls by day, "
+                  "the beam sweeping round after dark and in fog.",
+    "fireworks": "A fireworks show over the water. Red, white and blue on the Fourth of July; gold and "
+                 "silver at New Year.",
+    "deepsea": "Glowing jellyfish, an anglerfish, a little submarine, plankton and tube worms.",
+    "runner": "A little robot running through an endless level, hopping crates and grabbing coins.",
+    "space": "Two starfighter squadrons dogfighting, and a capital ship drifting past now and then.",
+    "aliens": "An arcade attract screen: rows of aliens marching down while a cannon picks them off.",
+    "bounce": "The LED MATRIX logo bouncing around; hitting a corner exactly sets off a celebration.",
+    "gifs": "Your own GIFs: put .gif files in assets/my-gifs, or add links.",
+}
+WEATHER_NOTE = (" It follows the real weather at the first weather city: rain, snow, fog, storms, wind, "
+                "the season's colors, day and night. Or pick one look below.")
+
+
+def _art_screens() -> dict[str, dict]:
+    """Each pixel-art scene as its own screen (art/farm...), showing just its own settings."""
+    from ..screens.fun.pixelart import ANIMATION_KEYS, TITLES, WEATHER
+
+    out = {}
+    for k in ANIMATION_KEYS:
+        keys = [f"{k}_look", f"{k}_time"] if k in WEATHER else []
+        keys.append(f"{k}_seconds")
+        keys += {"city": ["city_style"], "stadium": ["stadium_colors"], "gifs": ["tile_gifs", "gif_links"]}.get(k, [])
+        out[k] = {"title": TITLES[k], "section": "pixelart", "fields": keys,
+                  "note": ART_NOTES.get(k, "") + (WEATHER_NOTE if k in WEATHER else "")}
+    return out
+
 
 def icon_names() -> list[str]:
     files = {p.stem for folder in (MY_ICON_DIR, ASSET_DIR / "icons") for p in folder.glob("*.png")
@@ -114,46 +201,8 @@ SECTIONS: dict[str, list[dict]] = {
         f("ranked_only", "Only games with a Top 25 team", "bool", True),
     ],
     # -- fun ----------------------------------------------------------------------------
-    "pixelart": [
-        f("aquarium", "Aquarium", "bool", True),
-        f("aquarium_seconds", "Aquarium: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("fire", "Fireplace", "bool", True),
-        f("fire_seconds", "Fireplace: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("life", "Game of Life", "bool", True),
-        f("life_seconds", "Game of Life: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("code", "Falling code", "bool", True),
-        f("code_seconds", "Falling code: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("lava", "Lava lamp", "bool", True),
-        f("lava_seconds", "Lava lamp: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("city", "City skyline", "bool", True),
-        f("city_seconds", "City skyline: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("city_style", "City skyline's look", "select", "any", options=["any", "neon", "retro", "sunset", "rain"],
-          labels={"any": "A different one each time", "neon": "Neon (cyberpunk)", "retro": "Retro night",
-                  "sunset": "Sunset", "rain": "Rainy night"}),
-        f("spacer_city", "", "spacer"),
-        f("mountains", "Mountains", "bool", True),
-        f("mountains_seconds", "Mountains: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("beach", "Beach sunset", "bool", True),
-        f("beach_seconds", "Beach sunset: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("desert", "Desert night", "bool", True),
-        f("desert_seconds", "Desert night: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("winter", "Snowy village", "bool", True),
-        f("winter_seconds", "Snowy village: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("aurora", "Northern lights", "bool", True),
-        f("aurora_seconds", "Northern lights: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("synthwave", "Synthwave", "bool", True),
-        f("synthwave_seconds", "Synthwave: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("runner", "Robot runner (arcade)", "bool", True),
-        f("runner_seconds", "Robot runner: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("space", "Space battle", "bool", True),
-        f("space_seconds", "Space battle: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("aliens", "Alien march (arcade)", "bool", True),
-        f("aliens_seconds", "Alien march: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("bounce", "Corner bounce", "bool", True),
-        f("bounce_seconds", "Corner bounce: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("gifs", "Your GIFs (below)", "bool", False),
-        f("gifs_seconds", "Your GIFs: seconds (0 = the default below)", "int", 0, min=0, max=3600),
-        f("seconds", "Seconds for each animation (default)", "int", 20, min=5, max=3600),
+    "pixelart": _pixelart_fields() + [
+        f("seconds", "Seconds for each animation (the usual)", "int", 20, min=5, max=3600),
         f("per_turn", "Animations each time it comes around", "int", 1, min=1, max=12),
         f("order", "Order", "select", "shuffle", options=["shuffle", "in order"],
           labels={"shuffle": "Shuffled", "in order": "In the order above"}),
@@ -313,9 +362,10 @@ SCREENS: dict[str, dict] = {
     "most-active": {"title": "Most active stocks", "section": "movers", "note": "Today's most traded US stocks."},
     "market-cap": {"title": "Biggest companies", "section": "movers", "note": "The largest US companies by market value."},
     "crypto": {"title": "Crypto", "section": "crypto", "note": "Prices, 24-hour change and 7-day charts (CoinGecko)."},
-    "pixelart": {"title": "Pixel art", "section": "pixelart",
-                 "note": "Animations, each with a matching strip before and after it (bubbles around the "
-                         "aquarium...); the ticker stops while one plays. Tick the ones you like."},
+    "pixelart": {"title": "Pixel art mix", "section": "pixelart",
+                 "note": "Takes turns through the animations you tick; the ticker stops while one plays. Each "
+                         "is also a screen of its own (Add screen › Pixel art), with its own settings: the "
+                         "weather it shows, the time of day, the stadium's colors."},
     "race": {"title": "Horse race", "section": "race",
              "note": "Pick a color before the start; a random winner every time. Start one now from the Play page."},
     "pet": {"title": "Dog", "section": "pet",
@@ -352,6 +402,7 @@ SCREENS: dict[str, dict] = {
     "tennis": {"title": "Tennis scores", "section": "tennis", "note": "Live and recent matches. Hidden when nothing's on."},
     "college": {"title": "College football", "section": "college"},
     "brewers": {"title": "Brewers", "note": "Last game, next game, record and series."},
+    **_art_screens(),
 }
 
 

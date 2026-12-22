@@ -207,14 +207,24 @@ def _crypto(cfg: dict, arg: str) -> list[Screen]:
 def _pixelart(cfg: dict, arg: str) -> list[Screen]:
     from .fun.pixelart import ANIMATION_KEYS, PixelArtScreen
 
-    screen = PixelArtScreen.from_config(cfg)
-    if arg:                                   # "fun/pixelart:fire" = just that one
-        if arg not in ANIMATION_KEYS:
-            raise ValueError(f"no animation {arg!r} (pick from {', '.join(ANIMATION_KEYS)})")
-        screen.chosen = [arg]
-        if arg == "gifs":
-            screen.refresh_interval = 6 * 3600.0
-    return [screen]
+    if arg and arg not in ANIMATION_KEYS:     # "fun/pixelart:fire" = just that one
+        raise ValueError(f"no animation {arg!r} (pick from {', '.join(ANIMATION_KEYS)})")
+    return [PixelArtScreen.from_config(cfg, only=arg)]
+
+
+def _art(key: str) -> Factory:
+    """One pixel-art scene as its own screen ("art/farm"), with its own settings."""
+    def make(cfg: dict, arg: str) -> list[Screen]:
+        from .fun.pixelart import PixelArtScreen
+
+        return [PixelArtScreen.from_config(cfg, only=key)]
+    return make
+
+
+def _art_screens() -> dict[str, Factory]:
+    from .fun.pixelart import ANIMATION_KEYS
+
+    return {key: _art(key) for key in ANIMATION_KEYS}
 
 
 def _race(cfg: dict, arg: str) -> list[Screen]:
@@ -315,6 +325,8 @@ CATALOG: dict[str, dict[str, Factory]] = {
         "pet": _pet,
         "train": _train,
     },
+    # Each pixel-art scene on its own: "art/farm", "art/city"...
+    "art": _art_screens(),
     "sports": {
         "basketball": _basketball,
         "tennis": _tennis,

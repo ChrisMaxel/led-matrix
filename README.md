@@ -189,7 +189,8 @@ takes up no space.
 | finance | `finance/stocks` | Price and day change with company logos (Yahoo Finance) |
 | finance | `finance/gainers`, `losers`, `most-active`, `market-cap` | Today's top 16 movers (or biggest companies), each with its logo |
 | finance | `finance/crypto` | Top coins (or yours) with logos, 24-hour change and a 7-day chart (CoinGecko) |
-| fun | `fun/pixelart` | Pixel-art animations, each with a matching strip before and after: aquarium, fireplace, Game of Life, falling code, lava lamp, city skyline, arcade scenes, your GIFs |
+| art | `art/farm`, `art/city`... | Pixel-art scenes and animations, each a screen of its own: a farm, a lake cabin, a garden, a campfire, a road trip, a cozy window, a football stadium and a lighthouse that follow the real weather; fireworks, the deep sea, an aquarium, a city skyline, mountains, arcade games and more |
+| fun | `fun/pixelart` | The Pixel art mix: takes turns through the pixel-art scenes you tick |
 | fun | `fun/pet` | A dog (or cat) that comes by between screens and does a trick: ball, frisbee, squirrel, snack, newspaper |
 | fun | `fun/train` | A little steam train that rolls through between screens |
 | fun | `fun/race` | A 6-lane horse (or rubber duck) race with a random winner; pick a color first |
@@ -367,14 +368,38 @@ without logos or charts.
 
 ## Pixel art, the dog, the train and the race
 
-**Pixel art** (`fun/pixelart`) is one screen with a list of animations; tick the ones
-you like on the web page. Each time it comes around, a strip that matches the
-animation scrolls in first (bubbles before the aquarium, embers before the fire, stars
-before the city...), the ticker stops while the animation plays, and the same kind of
-strip follows it out:
+**Pixel art:** every scene and animation below is a screen of its own: `art/farm`,
+`art/city`, `art/aquarium`... (on the web page: Add screen › Pixel art). Each has its own
+days and times, speed and settings. Each time one comes around, it scrolls in out of the
+dark (or behind a matching strip: bubbles before the aquarium, embers before the fire),
+the ticker stops while it plays, and it scrolls out the same way.
 
-| Animation | |
+**The Pixel art mix** (`fun/pixelart`) takes turns through the ones you tick under
+`[pixelart]`, and makes the short breaks between screens and the fun-only times (below).
+
+**Weather scenes:** the farm, lake cabin, garden, campfire, road trip, cozy window,
+football stadium and lighthouse follow the real weather at the first weather city
+(Open-Meteo, checked every 15 minutes): rain, snow, fog and thunderstorms, clouds drifting
+with the wind, the sun, or the moon in its real phase, the season's colors, day and night.
+Each can also be set to one look on its own screen: a hot summer day, spring, fall, a cold
+winter, cloudy, rain, snow, a thunderstorm or fog (`farm_look`), and day, sunset or night
+(`farm_time`).
+
+| Weather scene | |
 |---|---|
+| Farm | A red barn and silo, the farmhouse, a windmill turning with the wind, cows out in good weather, a tractor in summer and fall, chimney smoke when it's cold |
+| Lake cabin | The far shore's trees mirrored in the water, the sun's or moon's path, a canoe and a loon in summer, rings from raindrops; frozen over in a cold winter, with an ice-fishing shack and a skater |
+| Garden | A white picket fence: tulips in spring, sunflowers, bees and butterflies in summer, pumpkins and falling leaves in fall, a snowman and a cardinal at the feeder in winter; puddles in the rain, the sprinkler on a hot day, solar lights and fireflies at night |
+| Campfire | A crackling fire with sparks, two campers roasting a marshmallow (it catches fire) and playing guitar, in the tent when it rains; an owl, shooting stars, fireflies |
+| Road trip | A station wagon on the highway: hills, trees and telephone poles rushing past, cars the other way, a sign for home (the first weather city), headlights after dark |
+| Cozy window | Inside looking out: rain running down the glass, frost in the corners when it's freezing, a sunbeam on a sunny day; a cat napping on the sill, a steaming mug, the lamp on after dark, the real time on the clock, lights in December |
+| Football stadium | The crowd doing the wave, camera flashes, light towers, a play on the field and fireworks on a touchdown; snow and rain falling through the lights. Pick the home team's colors (`stadium_colors`) |
+| Lighthouse | Waves (bigger in the wind) breaking on the rocks, a ship and gulls by day, the beam sweeping round after dark and in fog and storms |
+
+| Scene or animation | |
+|---|---|
+| Fireworks | A show over the water: peonies, rings, golden willows, strobes, crossettes, mirrored in the water; red, white and blue on the Fourth of July, gold and HAPPY NEW YEAR at New Year |
+| Deep sea | Glowing jellyfish drifting up, an anglerfish and its lure, a little submarine with a searchlight, plankton, tube worms, a whale far off |
 | Aquarium | Fish of several kinds, swaying plants, bubbles from a treasure chest, a shark (the fish scatter) or a submarine now and then. At night the water darkens, fish doze, jellyfish glow |
 | Fireplace | A crackling fire in a brick fireplace |
 | Game of Life | Conway's Game of Life across the whole panel, with rainbow trails |
@@ -400,8 +425,11 @@ strip follows it out:
 - **Between screens too:** tick "Also play a short one between screens" (`between_screens`,
   `between_every`).
 - **Fun-only times:** `fun_times` (days and times) shows only the fun screens then.
-- To see one animation: `python run.py --screens fun/pixelart:fire` (names: aquarium,
-  fire, life, code, lava, city, runner, space, aliens, bounce, gifs).
+- To see one: `python run.py --screens art/fire` (names: aquarium, fire, life, code, lava,
+  city, mountains, beach, desert, winter, aurora, synthwave, farm, lake, garden, campfire,
+  roadtrip, window, stadium, lighthouse, fireworks, deepsea, runner, space, aliens, bounce,
+  gifs). A weather scene in any weather: add `--weather snow --time night` (weather:
+  summer, spring, fall, winter, cloudy, rain, snow, storm, fog; time: day, sunset, night).
 
 **The dog** (`fun/pet`) comes by between screens (after every `every` screens) and
 scrolls along with the ticker, doing a trick each time: chasing a ball, leaping for a
@@ -468,7 +496,8 @@ python run.py --display terminal --no-boot --screens general/launches
 python run.py --display terminal --no-boot --screens general/updates
 python run.py --display terminal --no-boot --screens convenience/radar
 python run.py --display terminal --no-boot --screens fun/pixelart
-python run.py --display terminal --no-boot --screens fun/pixelart:aquarium
+python run.py --display terminal --no-boot --screens art/aquarium
+python run.py --display terminal --no-boot --screens art/farm --weather snow --time night
 python run.py --display terminal --no-boot --screens fun/race
 python run.py --display terminal --no-boot --screens general/clocks,fun/pet:frisbee,general/daily:word,fun/train
 ```
@@ -778,7 +807,10 @@ ledmatrix/
         college.py          Top 25 scoreboard
     fun/
       sprites.py            pixel-art helpers and the Animation base class
-      pixelart.py           the pixel-art screen (plays the animations below)
+      pixelart.py           the pixel-art screens (each scene on its own, and the mix)
+      sky.py                the real weather, sun and moon for the weather scenes
+      outdoors.py           farm, lake cabin, garden, campfire, road trip (under the real sky)
+      places.py             cozy window, football stadium, lighthouse, fireworks, deep sea
       generative.py         Game of Life, falling code, fireplace, lava lamp
       scenes.py             aquarium, city skyline, train
       arcade.py             robot runner, space battle, alien march, corner bounce

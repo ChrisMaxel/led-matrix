@@ -13,6 +13,7 @@ or edit config.toml; the display picks up changes within a second.
     python run.py --no-web                     # without the settings web page
     python run.py --no-boot                    # skip the start-up screen
     python run.py --panels 2                   # a 2-panel display (128 wide), whatever config.toml says
+    python run.py --screens art/farm --weather snow --time night    # a pixel-art scene in any weather
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import argparse
 
 from ledmatrix.controller import Controller
 from ledmatrix.screens import registry
+from ledmatrix.screens.fun import sky
 
 
 def main() -> None:
@@ -32,11 +34,15 @@ def main() -> None:
     p.add_argument("--no-boot", action="store_true", help="skip the start-up screen")
     p.add_argument("--panels", type=int, help="override [display] panels (e.g. 2 for a smaller simulator)")
     p.add_argument("--list", action="store_true", help="list every available screen")
+    p.add_argument("--weather", choices=[k for k in sky.LOOKS if k != "live"],
+                   help="show the weather scenes (art/farm, art/lake...) in this weather")
+    p.add_argument("--time", choices=["day", "sunset", "night"], help="... at this time of day")
     args = p.parse_args()
 
     if args.list:
         print("Available screens:\n" + registry.describe())
         return
+    sky.forced_look, sky.forced_time = args.weather or "", args.time or ""
 
     screens = [n.strip() for n in args.screens.split(",") if n.strip()] if args.screens else None
     Controller(screens, args.display, web=not args.no_web,
